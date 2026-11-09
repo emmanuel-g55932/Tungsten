@@ -4,7 +4,7 @@ A console-style home screen for Steam Big Picture, inspired by the PS3 menu. You
 
 ![Moving through Tungsten's menu with a controller](https://raw.githubusercontent.com/emmanuel-g55932/Tungsten/media/tour.webp)
 
-Version 1.5.1. This is a beta, made with AI assistance (see [How it was made](#how-it-was-made)). There's also [a one-minute tour with sound](https://github.com/emmanuel-g55932/Tungsten/raw/media/tungsten-tour-720p60.mp4) (MP4, 720p at 60 fps).
+Version 1.5.2. This is a beta, made with AI assistance (see [How it was made](#how-it-was-made)). There's also [a one-minute tour with sound](https://github.com/emmanuel-g55932/Tungsten/raw/media/tungsten-tour-720p60.mp4) (MP4, 720p at 60 fps).
 
 ## What you get
 
