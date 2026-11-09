@@ -1562,7 +1562,7 @@ function tlog(...parts) {
   try { console.info(msg); } catch (e) { /* no console */ }
   try { if (window.opener && window.opener !== window) window.opener.console.info(msg); } catch (e) { /* not reachable */ }
 }
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 tlog(`${VERSION} started: "${document.title}", ${window.innerWidth}×${window.innerHeight}, ${location.pathname}`);
 window.addEventListener('error', (e) => { if (/Tungsten|libraryroot/.test(String(e.filename || ''))) tlog(`error: ${e.message} (line ${e.lineno})`); });
 window.addEventListener('unhandledrejection', (e) => { const s = String((e.reason && e.reason.stack) || ''); if (/Tungsten|libraryroot/.test(s)) tlog(`error: ${e.reason && e.reason.message}`); });
@@ -2207,11 +2207,14 @@ const STEAM = (() => {
     return { family, swap: !!c.bUseReversedLayout !== !!c.bNintendoLayout, universal: !!c.bUseUniversalFaceButtonGlyphs, type: t, name };
   }
 
-  // Apps opened from Tungsten, in any window: appid -> { at (Date.now),
-  // shortcut, seen (running since), stalled, handled (by which windows) }.
-  // Steam sends every Big Picture window, the overlay included, to an app's
-  // page as it starts it (all but tools), and Tungsten takes them back (see
-  // watchSteamPages).
+  // App launches Tungsten looks after, in any window: appid -> { at
+  // (Date.now), shortcut, seen (running since), stalled, handled (by which
+  // windows) }. An app opened from Tungsten, or one started from somewhere
+  // else while Tungsten had the screen (outside: true, with confirmed if
+  // Steam reported the launch, and cover: the windows that take its page
+  // back). Steam sends every Big Picture window, the overlay included, to an
+  // app's page as it starts it (all but tools), and Tungsten takes them back
+  // (see watchSteamPages).
   const appLaunches = () => { const w = host(); return w ? (w.__tungstenAppLaunches || (w.__tungstenAppLaunches = new Map())) : new Map(); };
 
   // A game that isn't installed here: Steam's own install dialog for it (it
@@ -2798,6 +2801,29 @@ const STEAM = (() => {
     controllerLayout(it) { const a = apps(); try { a.ShowControllerConfigurator(it.appid); return true; } catch (e) { return false; } },
     onLifetime(cb) { const sc = client('GameSessions'); try { return sc.GameSessions.RegisterForAppLifetimeNotifications(cb); } catch (e) { return null; } },
     onOverlay(cb) { const sc = client('Overlay'); try { return sc.Overlay.RegisterForOverlayActivated(cb); } catch (e) { return null; } },
+    // Steam starting something, wherever it was started from (Tungsten,
+    // Steam's own Play button, a steam://run link from outside Steam): its
+    // game actions. cb(id) for each launch, with the app id (the game id for
+    // a non-Steam shortcut) as text. null when this Steam doesn't report them.
+    onLaunch(cb) {
+      const a = apps();
+      if (!a || typeof a.RegisterForGameActionStart !== 'function') return null;
+      let odd = false;
+      try {
+        // (game action id, app id, action name, launch source)
+        const reg = a.RegisterForGameActionStart((actionId, id, action, ...rest) => {
+          if (typeof action === 'string' && action && action !== 'LaunchApp') return;   // (an install, say)
+          const key = id === null || id === undefined ? '' : String(id);
+          if (!/^\d+$/.test(key)) {
+            if (!odd) { odd = true; tlog(`a launch report Tungsten can't read: ${safe(() => JSON.stringify([actionId, id, action, ...rest]), '?')}`); }
+            return;
+          }
+          tlog(`Steam reports a launch: ${key}`);
+          try { cb(key); } catch (e) { tlog(`launch: ${e && e.message}`); }
+        });
+        return reg || { unregister() {} };
+      } catch (e) { tlog(`launches: ${e && e.message}`); return null; }
+    },
   };
 })();
 
@@ -7251,6 +7277,8 @@ let inGameUp = false;           // the overlay: Tungsten's in-game menu is up ov
 const OVERLAY_MENU_GRACE_MS = 1500;   // ...for this long, in case Steam opens it a moment late
 const LAUNCH_STALL_MS = 10000;        // a launch not running by then shows Steam's page for the game
 const SHORTCUT_DONE_MS = 3000;        // a non-Steam shortcut opened from APPS not running by then is done
+const OUTSIDE_LAUNCH_MS = 45000;      // an app started from somewhere else not running by then: Steam goes back Home
+const LAUNCH_REPORT_MS = 1500;        // how long Steam's word on a launch can trail its page for it
 const WINDOW_ID = `${HOST.role}:${Math.random().toString(36).slice(2)}`;   // this window, among Tungsten's
 let lastOpenedAt = -1e9;        // when one of Tungsten's items last opened a Steam page
 let steamQuietUntil = 0;        // Steam's navigation sounds stay quiet until then too (see STEAM.quietWhen)
@@ -7264,8 +7292,26 @@ const steamQuiet = () => enabled && (performance.now() < steamQuietUntil || (act
 // in either order, so each one is kept for a moment.
 const leftGames = new Map();
 let leftHomeAt = -1e9;
+// Launches Steam reported (STEAM.onLaunch): app id or game id (as text) ->
+// when (Date.now). launchesReported: this Steam reports them at all.
+const launchReports = new Map();
+let launchesReported = false;
+function onSteamLaunch(id) {
+  const now = Date.now();
+  launchReports.set(id, now);
+  for (const [k, t] of launchReports) if (now - t > 120000) launchReports.delete(k);
+  setTimeout(() => { if (watchSteamPages.check) watchSteamPages.check(); }, 0);   // (Steam may be on its page already)
+}
+// Whether Steam reported a launch of it since then: true or false, or null
+// when this Steam doesn't report launches.
+function launchReported(it, since) {
+  if (!launchesReported) return null;
+  return [String(it.appid), String(it.gameid)].some((k) => (launchReports.get(k) || 0) >= since);
+}
 function watchSteamPages() {
   let lastPath = null, lastWhy = '';
+  let pageAt = 0;                 // when Steam came to the page it's on (Date.now)
+  let jumped = false;             // ...straight from Home (or Big Picture's sign-in screen), still to be looked at
   const home = HOME_PAGES[HOST.role] || HOME_PAGES.bpm;
   const check = () => {
     // The Steam window can open on a store page, and it builds its page
@@ -7274,6 +7320,8 @@ function watchSteamPages() {
     if (HOST.role === 'main' && enabled && performance.now() < 15000 && performance.now() - lastOpenedAt > 5000 && STEAM.onWebPage()) STEAM.showLibrary();
     const path = steamPage();
     if (path !== lastPath) {
+      jumped = lastPath !== null && (home.test(lastPath) || (IN_BPM && /^\/login\/?$/.test(lastPath)));
+      pageAt = Date.now();
       lastPath = path;
       tlog(`Steam page: ${path || '(none)'}`);
       if (shownOver !== null && path !== shownOver) shownOver = null;
@@ -7299,18 +7347,6 @@ function watchSteamPages() {
       tlog(`game ${session.it.appid} hasn't started after ${LAUNCH_STALL_MS / 1000} s: showing Steam's page for it`);
       closeSession(session.it);
     }
-    let onLeftGame = false;
-    for (const [appid, at] of leftGames) {
-      const again = (boot && boot.it.appid === appid) || (session && session.it.appid === appid && session.at > at);
-      if (again) leftGames.delete(appid);                     // launched again: its page is the launch now
-      else if (onGame(appid)) {
-        onLeftGame = true;
-        if (enabled && !dialog && performance.now() - leftHomeAt > 800) {
-          leftHomeAt = performance.now();
-          if (STEAM.home()) tlog(`game ${appid} closed: Steam back to Home`);
-        }
-      } else if (performance.now() - at > 3000) leftGames.delete(appid);   // Steam is home, or somewhere else on purpose
-    }
     // An app opened from APPS (in any Tungsten window): Steam sends Big
     // Picture and the overlay to its page as it starts it, as for a game.
     // Tungsten stays up over that page, and once the app is running, or done
@@ -7322,22 +7358,86 @@ function watchSteamPages() {
     // shows why.
     let onAppLaunch = false;
     const launches = STEAM ? STEAM.appLaunches() : new Map();
+    // One of your apps started from somewhere else (a task at logon running
+    // steam://run, a desktop shortcut): Steam sends Big Picture and the
+    // overlay to its page all the same. If that page came straight from Home,
+    // nobody here asked for it, so it's handled like one of Tungsten's own
+    // launches: Tungsten stays up, and Steam goes back once the app runs.
+    // Started from one of Steam's own pages, it stays Steam's; so does an
+    // app's page Steam reported no launch for (a notification opened from
+    // Quick Access, say). Steam's word on the launch can come a moment after
+    // the page: Tungsten stays up meanwhile.
+    if (jumped && (IN_BPM || IN_OVERLAY)) {
+      const m = /^\/library\/app\/(\d+)(?:\/|$)/.exec(path), it = m && findApp(+m[1]);
+      const old = it ? launches.get(it.appid) : null;
+      const own = !!old && typeof old === 'object' && !old.outside && !old.stalled && old.handled[WINDOW_ID] === undefined;
+      if (!it) { if (!m || libraryLive || Date.now() - pageAt > 15000) jumped = false; }   // (until the library is in, the apps aren't known)
+      else if (own) jumped = false;                                // one of Tungsten's own, still starting (below)
+      else {
+        const seen = launchReported(it, pageAt - 3000);
+        if (seen === false && Date.now() - pageAt < LAUNCH_REPORT_MS) onAppLaunch = true;
+        else {
+          jumped = false;
+          if (seen !== false && enabled) {
+            let l = old && typeof old === 'object' && old.outside && old.at >= pageAt - 5000 ? old : null;   // (another window's: the same launch)
+            if (!l) {
+              l = { at: pageAt, shortcut: !!it.shortcut, seen: false, stalled: false, handled: {}, outside: true, confirmed: seen === true, cover: {} };
+              launches.set(it.appid, l);
+              tlog(`app ${it.appid}: started outside Tungsten${seen ? '' : " (Steam doesn't report launches here: going by its page)"}`);
+            }
+            l.cover[WINDOW_ID] = true;
+          }
+        }
+      }
+    }
+    let onLeftGame = false;
+    for (const [appid, at] of leftGames) {
+      // (Launched again since: its page is the launch now.)
+      const next = launches.get(appid);
+      const again = (boot && boot.it.appid === appid) || (session && session.it.appid === appid && session.at > at)
+        || (!!next && typeof next === 'object' && next.at > Date.now() - (performance.now() - at));
+      if (again) leftGames.delete(appid);
+      else if (onGame(appid)) {
+        onLeftGame = true;
+        if (enabled && !dialog && performance.now() - leftHomeAt > 800) {
+          leftHomeAt = performance.now();
+          if (STEAM.home()) tlog(`game ${appid} closed: Steam back to Home`);
+        }
+      } else if (performance.now() - at > 3000) leftGames.delete(appid);   // Steam is home, or somewhere else on purpose
+    }
     for (const [appid, l] of launches) {
       if (!l || typeof l !== 'object') { launches.delete(appid); continue; }
       const age = Date.now() - l.at;
       if (age > 60000) { launches.delete(appid); continue; }
       const running = STEAM.runningAppIds().includes(appid);
       if (running) l.seen = true;
-      if (l.stalled || !onGame(appid)) continue;
+      // A launch covers the visit to its page that it caused. Once this
+      // window has left that page (or hasn't gone there in time), the app's
+      // page is the user's again: one opened on purpose later stays Steam's.
+      if (!l.on) l.on = {};
+      if (!onGame(appid)) {
+        if ((l.on[WINDOW_ID] || age > LAUNCH_STALL_MS) && l.handled[WINDOW_ID] === undefined) l.handled[WINDOW_ID] = -1e9;
+        continue;
+      }
+      l.on[WINDOW_ID] = true;
+      if (l.stalled || (l.outside && !l.cover[WINDOW_ID])) continue;
       const mine = l.handled[WINDOW_ID];
       if (mine !== undefined) { if (performance.now() - mine < 1500) onAppLaunch = true; continue; }   // (sent back: its page goes in a moment)
-      const done = !running && (l.seen || (l.shortcut && age > SHORTCUT_DONE_MS));
-      if (!running && !done && age > LAUNCH_STALL_MS) { l.stalled = true; tlog(`app ${appid} hasn't started after ${LAUNCH_STALL_MS / 1000} s: showing Steam's page for it`); continue; }
+      // An app started from somewhere else (Steam reported it) gets longer:
+      // Steam can be busy right after it starts (half a minute of cloud sync
+      // at logon, say). And as nobody here asked for its page, Steam goes
+      // back Home even then, rather than showing it.
+      const patient = !!(l.outside && l.confirmed);
+      let done = !running && (l.seen || (l.shortcut && age > SHORTCUT_DONE_MS));
+      const late = !running && !done && age > (patient ? OUTSIDE_LAUNCH_MS : LAUNCH_STALL_MS);
+      if (late && !patient) { l.stalled = true; tlog(`app ${appid} hasn't started after ${LAUNCH_STALL_MS / 1000} s: showing Steam's page for it`); continue; }
+      if (late) done = true;
       onAppLaunch = true;
       if ((running || done) && enabled && !dialog && performance.now() - leftHomeAt > 800) {
         leftHomeAt = performance.now();
         l.handled[WINDOW_ID] = performance.now();
-        if (IN_OVERLAY ? STEAM.overlayHome() : STEAM.home()) tlog(`app ${appid} ${running ? 'running' : 'done'}: ${IN_OVERLAY ? 'the overlay back to the game' : 'Steam back to Home'}`);
+        const what = running ? 'running' : late ? `not started after ${OUTSIDE_LAUNCH_MS / 1000} s` : 'done';
+        if (IN_OVERLAY ? STEAM.overlayHome() : STEAM.home()) tlog(`app ${appid} ${what}: ${IN_OVERLAY ? 'the overlay back to the game' : 'Steam back to Home'}`);
       }
     }
     // In the overlay, Tungsten shows only while its in-game menu is up (the
@@ -7482,6 +7582,14 @@ function onOverlayActivated(pid, appid, on) {
 function startWithSteam() {
   libraryNote = 'Loading your Steam library…';
   setGames([]);
+  // Steam's word on launches, from the start: an app can be started from
+  // somewhere else before the library is in (see watchSteamPages).
+  if (IN_BPM || IN_OVERLAY) {
+    const reg = STEAM.onLaunch(onSteamLaunch);
+    launchesReported = !!reg;
+    if (reg) registrations.push(reg);
+    else tlog("Steam doesn't report launches here: an app started from somewhere else goes by its page");
+  }
   const t0 = performance.now();
   let noted = false;
   (function attempt() {
