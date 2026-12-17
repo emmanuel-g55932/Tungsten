@@ -1,4 +1,4 @@
-/* Tungsten 1.5.2 · libraryroot.custom.js · Millennium theme for Steam
+/* Tungsten 1.5.3 · libraryroot.custom.js · Millennium theme for Steam
 
    One self-contained IIFE. Millennium loads this file into many Steam windows
    (menus, dialogs, Settings); it does nothing in any of them except three:
@@ -14,10 +14,14 @@
    title bar button. The choice is remembered.
 
    GAMES is your Steam library, read from Steam's own stores (collectionStore,
-   appStore, appDetailsStore). If they can't be reached within 20 seconds, the
-   built-in sample library is shown instead. Play calls
+   appStore, appDetailsStore). If they can't be reached within 20 seconds,
+   Tungsten steps aside for Steam's own screens until the next start, and its
+   log line says which of Steam's parts were missing. Play calls
    SteamClient.Apps.RunGame(gameid, "", -1, 100), falling back to
    steam://rungameid/<appid>.
+
+   Dots in strings are written \x2e: Millennium 3.7+ rewrites ".name" in
+   theme scripts into Steam's class names (see build_theme.py).
 
    Generated from tungsten.html by build_theme.py. Edit the source and rebuild. */
 
@@ -62,7 +66,7 @@ function tlog(...parts) {
   try { console.info(msg); } catch (e) { /* no console */ }
   try { if (window.opener && window.opener !== window) window.opener.console.info(msg); } catch (e) { /* not reachable */ }
 }
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 tlog(`${VERSION} started: "${document.title}", ${window.innerWidth}×${window.innerHeight}, ${location.pathname}`);
 window.addEventListener('error', (e) => { if (/Tungsten|libraryroot/.test(String(e.filename || ''))) tlog(`error: ${e.message} (line ${e.lineno})`); });
 window.addEventListener('unhandledrejection', (e) => { const s = String((e.reason && e.reason.stack) || ''); if (/Tungsten|libraryroot/.test(s)) tlog(`error: ${e.reason && e.reason.message}`); });
@@ -79,7 +83,7 @@ const root = (() => {
   if (!document.getElementById('tungsten-font')) {       // Inter, as in the standalone page (Segoe UI until it loads)
     const font = document.createElement('link');
     font.id = 'tungsten-font'; font.rel = 'stylesheet';
-    font.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap';
+    font.href = 'https://fonts\x2egoogleapis\x2ecom/css2?family=Inter:wght@300;400;500&display=swap';
     document.head.appendChild(font);
   }
   return el;
@@ -94,7 +98,7 @@ const viewH = () => root.clientHeight || window.innerHeight;
 
 /* ═════════════════════════ Config ═════════════════════════ */
 
-const CDN = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/';
+const CDN = 'https://shared\x2eakamai\x2esteamstatic\x2ecom/store_item_assets/steam/apps/';
 const DWELL_MS = 550;              // pause before Layer 1 fades in
 // Holding a direction (key, controller or Steam's controller events): one
 // step right away, then after a short pause a step every 100ms, speeding up
@@ -249,36 +253,36 @@ const glyphIcon = (name) => nodeFrom(
 
 const SAMPLE_GAMES = [
   { aka: 'gta gtav gta5 gta 5', title: 'Grand Theft Auto V Enhanced', daysAgo: 0, hours: 128, appid: 3240220,
-    thumb: ['4c8d7ce5142a528bdac68c093bd1bcc720e2baee/capsule_616x353.jpg', 'header.jpg'],
-    hero:  ['156530620aa0b27bc9c73f78c3ca64f7d8fed03d/library_hero_2x.jpg', '156530620aa0b27bc9c73f78c3ca64f7d8fed03d/library_hero.jpg', 'library_hero.jpg'],
-    logo:  ['b45f1fc647bfb9389a2c741686627ef7e139f2df/logo_2x.png', 'b45f1fc647bfb9389a2c741686627ef7e139f2df/logo.png', 'logo.png'],
+    thumb: ['4c8d7ce5142a528bdac68c093bd1bcc720e2baee/capsule_616x353\x2ejpg', 'header\x2ejpg'],
+    hero:  ['156530620aa0b27bc9c73f78c3ca64f7d8fed03d/library_hero_2x\x2ejpg', '156530620aa0b27bc9c73f78c3ca64f7d8fed03d/library_hero\x2ejpg', 'library_hero\x2ejpg'],
+    logo:  ['b45f1fc647bfb9389a2c741686627ef7e139f2df/logo_2x\x2epng', 'b45f1fc647bfb9389a2c741686627ef7e139f2df/logo\x2epng', 'logo\x2epng'],
     heroPos: '52% 50%', tones: ['#e8a25b', '#13314f'] },
   { aka: 'sims sims4 ts4', title: 'The Sims™ 4', daysAgo: 2, hours: 96, appid: 1222670,
-    thumb: ['c8e5182a9f55f9074bd11c965ea539e3ad94457f/capsule_616x353.jpg', 'capsule_616x353.jpg', 'header.jpg'],
-    hero:  ['library_hero_2x.jpg', 'library_hero.jpg'],
-    logo:  ['logo_2x.png', 'logo.png'],
+    thumb: ['c8e5182a9f55f9074bd11c965ea539e3ad94457f/capsule_616x353\x2ejpg', 'capsule_616x353\x2ejpg', 'header\x2ejpg'],
+    hero:  ['library_hero_2x\x2ejpg', 'library_hero\x2ejpg'],
+    logo:  ['logo_2x\x2epng', 'logo\x2epng'],
     heroPos: '58% 50%', tones: ['#45c96b', '#14467a'] },
   { title: 'RimWorld', daysAgo: 5, hours: 214, appid: 294100,
-    thumb: ['5b965773bfafb57450cd3d7967770c09dff6bb16/capsule_616x353.jpg', 'capsule_616x353.jpg', 'header.jpg'],
-    hero:  ['6d7bd7e3d848308ffac87221194aba2338d10efa/library_hero_2x.jpg', '6d7bd7e3d848308ffac87221194aba2338d10efa/library_hero.jpg', 'library_hero.jpg'],
-    logo:  ['b9132fc5f1fdeaeb6c12a002e87b37c8978ea970/logo_2x.png', 'b9132fc5f1fdeaeb6c12a002e87b37c8978ea970/logo.png', 'logo.png'],
+    thumb: ['5b965773bfafb57450cd3d7967770c09dff6bb16/capsule_616x353\x2ejpg', 'capsule_616x353\x2ejpg', 'header\x2ejpg'],
+    hero:  ['6d7bd7e3d848308ffac87221194aba2338d10efa/library_hero_2x\x2ejpg', '6d7bd7e3d848308ffac87221194aba2338d10efa/library_hero\x2ejpg', 'library_hero\x2ejpg'],
+    logo:  ['b9132fc5f1fdeaeb6c12a002e87b37c8978ea970/logo_2x\x2epng', 'b9132fc5f1fdeaeb6c12a002e87b37c8978ea970/logo\x2epng', 'logo\x2epng'],
     heroPos: '50% 50%', tones: ['#c27b45', '#2b1d17'] },
   { aka: 'cs2 cities skylines 2', title: 'Cities: Skylines II', daysAgo: 9, hours: 57, appid: 949230,
-    thumb: ['capsule_616x353.jpg', 'header.jpg'],
-    hero:  ['library_hero_2x.jpg', 'library_hero.jpg'],
-    logo:  ['logo_2x.png', 'logo.png'],
+    thumb: ['capsule_616x353\x2ejpg', 'header\x2ejpg'],
+    hero:  ['library_hero_2x\x2ejpg', 'library_hero\x2ejpg'],
+    logo:  ['logo_2x\x2epng', 'logo\x2epng'],
     heroPos: '50% 50%', tones: ['#5fb6e6', '#123459'] },
   { aka: 'watch dogs wd', title: 'Watch_Dogs', daysAgo: 16, hours: 31, appid: 243470,
-    thumb: ['capsule_616x353.jpg', 'header.jpg'],
+    thumb: ['capsule_616x353\x2ejpg', 'header\x2ejpg'],
     // No library hero or logo exists for this game on Steam, so a 1920×1080
     // store screenshot stands in for the hero and the title is set as type.
-    hero:  ['ss_ad985b3cf8444e2fe1867b388bf5658a5a2bc3bc.1920x1080.jpg'],
+    hero:  ['ss_ad985b3cf8444e2fe1867b388bf5658a5a2bc3bc.1920x1080\x2ejpg'],
     logo:  [],
     heroPos: '50% 50%', tones: ['#25b6c8', '#121a22'] },
   { aka: 'bf6 bf 6', title: 'Battlefield™ 6', daysAgo: 23, hours: 42, appid: 2807960,
-    thumb: ['c12d12ce3c7d217398d3fcad77427bfc9d57c570/header.jpg', 'b0f1d6c5c6489a2aee500c5d151ca315aa78ef0a/capsule_616x353_alt_assets_24.jpg'],
-    hero:  ['7165682cb6055d92bd2aafd940edbe70cb33ff6b/library_hero_2x.jpg', '7165682cb6055d92bd2aafd940edbe70cb33ff6b/library_hero.jpg'],
-    logo:  ['8676c458d98b510064a2ff9dcdc5ce6d1ff11228/logo_2x.png', '8676c458d98b510064a2ff9dcdc5ce6d1ff11228/logo.png'],
+    thumb: ['c12d12ce3c7d217398d3fcad77427bfc9d57c570/header\x2ejpg', 'b0f1d6c5c6489a2aee500c5d151ca315aa78ef0a/capsule_616x353_alt_assets_24\x2ejpg'],
+    hero:  ['7165682cb6055d92bd2aafd940edbe70cb33ff6b/library_hero_2x\x2ejpg', '7165682cb6055d92bd2aafd940edbe70cb33ff6b/library_hero\x2ejpg'],
+    logo:  ['8676c458d98b510064a2ff9dcdc5ce6d1ff11228/logo_2x\x2epng', '8676c458d98b510064a2ff9dcdc5ce6d1ff11228/logo\x2epng'],
     heroPos: '38% 50%', tones: ['#e8742a', '#262b31'] },
 ];
 
@@ -287,7 +291,7 @@ const SAMPLE_GAMES = [
    2026-10-25; The Sims 4 and RimWorld have no Steam achievements). Last
    played and playtime come from the sample above; unlocked counts and
    friends are placeholders. */
-const ACH_CDN = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/';
+const ACH_CDN = 'https://shared\x2eakamai\x2esteamstatic\x2ecom/community_assets/images/apps/';
 const DETAILS = {
   3240220: { achTotal: 77, achDone: 41,
     ach: [['Welcome to Los Santos', '10049685f640607f6c41826aabef9d87210b4c86'], ['A Friendship Resurrected', 'f8d1ec571d81f8ad48a2dd9f028cf6bb0414b9c9'], ["A Fair Day's Pay", '3e73a071eff77c31bfe6fd5f252685acb11e0311'], ['The Moment of Truth', '4a82448f49ec53edfe6fa91d8cab3d31f95612ed']],
@@ -296,26 +300,26 @@ const DETAILS = {
     friends: [['Nova', 'playing'], ['Kestrel', 'online'], ['Mako', 'owns']] },
   1222670: { achTotal: 0, achDone: 0, ach: [],
     shots: ['ss_537683e5e29c2d6d02c64aa7321dcb26166f7d82', 'ss_2fc938d99a1e87893852cb2d2113478190607941', 'ss_b447d6436d2d00cd5e7c170e509b2246dfc879e8'],
-    dlc: [[1235733, 'Seasons', 'header.jpg'], [1235721, 'Cats & Dogs', 'header.jpg'], [1235734, 'Get To Work', 'header.jpg']],
+    dlc: [[1235733, 'Seasons', 'header\x2ejpg'], [1235721, 'Cats & Dogs', 'header\x2ejpg'], [1235734, 'Get To Work', 'header\x2ejpg']],
     friends: [['Juniper', 'online'], ['Sable', 'owns']] },
   294100: { achTotal: 0, achDone: 0, ach: [],
     shots: ['80e383ef19353058791efe17a6485849246c9c17/ss_80e383ef19353058791efe17a6485849246c9c17', 'a6158c5cef23ac8157b37dd3eb17f3c2d2649e93/ss_a6158c5cef23ac8157b37dd3eb17f3c2d2649e93', 'cccfece4c643fd32d438642fbea1b980bc519a48/ss_cccfece4c643fd32d438642fbea1b980bc519a48'],
-    dlc: [[1149640, 'Royalty', '45ca4ea5e7b18f1ed0a38776c3036146491e998d/header.jpg'], [1392840, 'Ideology', '1735af8e16d6a81f8c41d7940ab7a5cf349089dd/header.jpg'], [1826140, 'Biotech', 'd9e00ec47322ba4f608ebfc98e110190306a15e0/header.jpg']],
+    dlc: [[1149640, 'Royalty', '45ca4ea5e7b18f1ed0a38776c3036146491e998d/header\x2ejpg'], [1392840, 'Ideology', '1735af8e16d6a81f8c41d7940ab7a5cf349089dd/header\x2ejpg'], [1826140, 'Biotech', 'd9e00ec47322ba4f608ebfc98e110190306a15e0/header\x2ejpg']],
     friends: [['Orbit', 'playing'], ['Rook', 'owns'], ['Lumen', 'owns']] },
   949230: { achTotal: 44, achDone: 18,
     ach: [['My First City', 'ae8903eed8cb5f081a8febc59874b54590eb64ca'], ['The Inspector', '0f39199cae0148522f0c12f2c5febb4daa0a8802'], ['Happy to Be of Service', '52d712afaaa6332533c5749653b5875e4bc9b7b2'], ['Royal Flush', 'e8bc4380e2418c454713ed8c5b8ee6f8d028981f']],
     shots: ['fcc6a62a3b53c6f76ae1a7ce0cc5a4b8a0e1f022/ss_fcc6a62a3b53c6f76ae1a7ce0cc5a4b8a0e1f022', 'ee0b920f27abfa62682bbb5c70862a5e18804fe2/ss_ee0b920f27abfa62682bbb5c70862a5e18804fe2', 'c2092a2047a684f24faaaa47e58dc1dc1d3a57e6/ss_c2092a2047a684f24faaaa47e58dc1dc1d3a57e6'],
-    dlc: [[2427743, 'Bridges & Ports', '04a438f3cd2b30cd8f170d035cca39ee523d2dc4/header.jpg'], [3579790, 'Creator Pack: Skyscrapers', '7967f641ce29c089543b454670767f0bd1a25f4a/header.jpg'], [3579780, 'Creator Pack: Office Evolution', '3795588c9ba65d5758a7ae247fd5aabd3623675b/header.jpg']],
+    dlc: [[2427743, 'Bridges & Ports', '04a438f3cd2b30cd8f170d035cca39ee523d2dc4/header\x2ejpg'], [3579790, 'Creator Pack: Skyscrapers', '7967f641ce29c089543b454670767f0bd1a25f4a/header\x2ejpg'], [3579780, 'Creator Pack: Office Evolution', '3795588c9ba65d5758a7ae247fd5aabd3623675b/header\x2ejpg']],
     friends: [['Pixel', 'playing'], ['Ash', 'online'], ['Nova', 'owns']] },
   243470: { achTotal: 49, achDone: 27,
     ach: [['Hello World', 'f02d53961402c3da6019b98b08a0743afedcfdb4'], ['End of Line', 'be8c2e6880fde3c4f686a6497524e84ecd2d80fb'], ['Basest Base', '1edd5de30329488b3ec2ed41ad08cfae19921012'], ['They Call Him The Vigilante', '18698ab4c13418889ec6d3cbc08ef100d6a5a3ec']],
     shots: ['ss_752aefdfdf2c55dfc8a94d1e9b8d9f6dd42a359c', 'ss_e898214ffaeef618f63e4171a4bd415e7a1f391b', 'ss_0ce6b9f9a11b038f9d1e5dcf12a5d9a9043e6c16'],
-    dlc: [[293061, 'Bad Blood', 'header.jpg'], [293059, 'Access Granted Pack', 'header.jpg']],
+    dlc: [[293061, 'Bad Blood', 'header\x2ejpg'], [293059, 'Access Granted Pack', 'header\x2ejpg']],
     friends: [['Kestrel', 'owns'], ['Mako', 'away']] },
   2807960: { achTotal: 53, achDone: 14,
     ach: [['Stand Alone', '30fc2a6cc0f2e271c90187a7e76be65ce87d4f15'], ['Rock of Gibraltar', '91b79cfadb3d9ef18f9dd94ed8c3052e3f0429df'], ['Devil in the Dark', '0b8f78ce16dd7329797543666b47180f7faf32cf'], ['Secret Service', '2c1bd5cad972a4c494c1931f9afaaa26b3fff0ec']],
     shots: ['da4272c45a80ab463989f6b8f6a8f2d26d088732/ss_da4272c45a80ab463989f6b8f6a8f2d26d088732', 'd1760577af2328ae8a21a2b66760baddd0eba015/ss_d1760577af2328ae8a21a2b66760baddd0eba015', '539f35d16112e907d311b98ba01be7dd82806dd8/ss_539f35d16112e907d311b98ba01be7dd82806dd8'],
-    dlc: [[4888270, 'Season 5 Battlefield Pro', '08eb815ce56c3e92f136d81ada3447a214c7a9e0/header.jpg']],
+    dlc: [[4888270, 'Season 5 Battlefield Pro', '08eb815ce56c3e92f136d81ada3447a214c7a9e0/header\x2ejpg']],
     friends: [['Rook', 'playing'], ['Sable', 'playing'], ['Ash', 'online'], ['Orbit', 'owns']] },
 };
 
@@ -381,7 +385,13 @@ else for (const cat of CATEGORIES) cat.items = cat.items.filter((it) => it.act !
 /* ═════════════════════════ Helpers ═════════════════════════ */
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// (\x22 is the double quote. Millennium 3.7+ scans theme scripts for class
+// names and doesn't know regex literals: a quote in one reads to it as the
+// start of a string, and an escaped slash before the closing one (\//) as a
+// comment. Either way it then rewrites real code. So regexes here avoid
+// quotes and \// ([/] for a slash). The build checks for it: see
+// "Millennium's class remapper" in build_theme.py.)
+const esc = (s) => s.replace(/[&<>\x22]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nodeFrom = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 let uid = 0;
 
@@ -493,9 +503,9 @@ const STEAM = (() => {
       aka: o.sort_as && o.sort_as !== o.display_name ? String(o.sort_as) : '',
       heroPos: '50% 50%', tones: tones(appid),
       art: {
-        thumb: dedupe([...safe(() => Array.from(ds.GetHeaderImages(o)), []), `/assets/${appid}/header.jpg`, `/assets/${appid}_header.jpg`, `${CDN}${appid}/header.jpg`]),
-        hero: [`/assets/${appid}_library_hero.jpg`, `/assets/${appid}/library_hero.jpg`, `${CDN}${appid}/library_hero.jpg`],
-        logo: [`/assets/${appid}_logo.png`, `/assets/${appid}/logo.png`, `${CDN}${appid}/logo.png`],
+        thumb: dedupe([...safe(() => Array.from(ds.GetHeaderImages(o)), []), `/assets/${appid}/header\x2ejpg`, `/assets/${appid}_header\x2ejpg`, `${CDN}${appid}/header\x2ejpg`]),
+        hero: [`/assets/${appid}_library_hero\x2ejpg`, `/assets/${appid}/library_hero\x2ejpg`, `${CDN}${appid}/library_hero\x2ejpg`],
+        logo: [`/assets/${appid}_logo\x2epng`, `/assets/${appid}/logo\x2epng`, `${CDN}${appid}/logo\x2epng`],
       },
     };
   }
@@ -527,7 +537,7 @@ const STEAM = (() => {
   const isShortcut = (o) => safe(() => o.BIsShortcut(), false);
   const isInstalled = (o) => isShortcut(o) || safe(() => o.local_per_client_data.installed === true, false);
   const readMoved = () => {                       // Move to APPS / Move to GAMES: { appid: 'apps' | 'games' }
-    try { const m = JSON.parse(localStorage.getItem('tungsten.apps') || '{}'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (e) { return {}; }
+    try { const m = JSON.parse(localStorage.getItem('tungsten\x2eapps') || '{}'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (e) { return {}; }
   };
   function appCollectionIds(cs) {
     const ids = new Set();
@@ -740,7 +750,10 @@ const STEAM = (() => {
     const w = host(), ds = w && w.appDetailsStore;
     if (!ds) return;
     try { await withTimeout(Promise.resolve(ds.RequestAppDetails(it.appid)), 4000); } catch (e) { /* use the fallbacks */ }
-    it.art.hero = dedupe([...safe(() => Array.from(ds.GetHeroImages(it.o).rgHeroImages), []), ...it.art.hero]);
+    // (Steam's client from Dec 2026 has GetHeroImage, one URL, instead of GetHeroImages.)
+    const heroes = safe(() => (typeof ds.GetHeroImages === 'function' ? Array.from(ds.GetHeroImages(it.o).rgHeroImages)
+      : [ds.GetHeroImage(it.o).strHeroURL].filter(Boolean)), []);
+    it.art.hero = dedupe([...heroes, ...it.art.hero]);
     it.art.logo = dedupe([...safe(() => Array.from(ds.GetLogoImages(it.o).rgLogoImages), []), ...it.art.logo]);
   }
 
@@ -763,10 +776,16 @@ const STEAM = (() => {
   async function details(it) {
     const [d, o] = [await appDetails(it.appid), safe(() => host().appStore.GetAppOverviewByAppID(it.appid), null) || it.o];
     const cloud = safe(() => o.local_per_client_data.cloud_status, null) ?? (d && d.eCloudStatus);
-    const ach = (d && d.achievements) || {};
+    let ach = (d && d.achievements) || {};
+    // Steam's client from Dec 2026 loads a game's achievement list on request.
+    const ds = safe(() => host().appDetailsStore, null);
+    if (ach.vecHighlight === undefined && ach.nTotal > 0 && ds && typeof ds.RequestAchievements === 'function') {
+      try { await withTimeout(Promise.resolve(ds.RequestAchievements(it.appid)), 3000); } catch (e) { /* counts only */ }
+      ach = safe(() => ds.GetAppDetails(it.appid).achievements, null) || ach;
+    }
     const got = safe(() => Array.from(ach.vecHighlight), []).filter((a) => a.bAchieved !== false);
     const todo = safe(() => Array.from(ach.vecUnachieved), []);
-    const img = (a) => (a.strImage && !/^https?:/.test(a.strImage) ? `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/${it.appid}/${a.strImage}` : a.strImage || '');
+    const img = (a) => (a.strImage && !/^https?:/.test(a.strImage) ? `https://cdn\x2eakamai\x2esteamstatic\x2ecom/steamcommunity/public/images/apps/${it.appid}/${a.strImage}` : a.strImage || '');
     const badges = [...got.slice(0, todo.length ? 3 : 4).map((a) => ({ name: a.strName, src: img(a), locked: false })),
       ...todo.slice(0, 1).map((a) => ({ name: a.strName, src: img(a), locked: true }))];
     const shots = safe(() => Array.from(d.vecScreenShots), [])
@@ -774,7 +793,7 @@ const STEAM = (() => {
       .sort((a, b) => (b.nCreated || 0) - (a.nCreated || 0)).slice(0, 3)
       .map((x) => ({ thumb: x.strUrl, full: x.strUrl }));
     const dlc = safe(() => Array.from(d.vecDLC), []).filter((x) => x.bEnabled)
-      .map((x) => ({ name: x.strName, src: `${CDN}${x.unAppID}/${x.strHeaderFilename || 'header.jpg'}` }));
+      .map((x) => ({ name: x.strName, src: `${CDN}${x.unAppID}/${x.strHeaderFilename || 'header\x2ejpg'}` }));
     return {
       live: true,
       played: playedText(o.rt_last_time_played) || 'Never',
@@ -855,7 +874,7 @@ const STEAM = (() => {
   function instance() {
     const ws = safe(() => host().SteamUIStore.WindowStore, null);
     if (!ws) return null;
-    const pid = IN_OVERLAY ? +((/^SP Overlay:\s*(\d+)\//.exec(document.title || '') || [])[1] || 0) : 0;   // the game's process
+    const pid = IN_OVERLAY ? +((/^SP Overlay:\s*(\d+)[/]/.exec(document.title || '') || [])[1] || 0) : 0;   // the game's process ([/]: see esc)
     return safe(() => ws.GetWindowInstanceFromWindow(window), null)
       || (IN_BPM ? safe(() => ws.GamepadUIMainWindowInstance, null) : null)
       || (pid ? safe(() => ws.GetInstanceForPID(pid), null) : null)
@@ -868,12 +887,12 @@ const STEAM = (() => {
   const pagePath = () => String(safe(() => instance().LocationPathName, '') || '');
   // Steam names its store and community pages; the addresses are the fallback.
   const WEB = {
-    store: ['StoreFrontPage', 'https://store.steampowered.com/'],
-    specials: ['StoreSpecials', 'https://store.steampowered.com/specials'],
-    wishlist: ['UserWishlist', 'https://store.steampowered.com/wishlist/'],
-    points: ['PointsShop', 'https://store.steampowered.com/points/shop/'],
-    recentplayers: ['CurrentlyPlayedWith', 'https://steamcommunity.com/my/friends/coplay/'],
-    addfriend: ['CommunityAddFriends', 'https://steamcommunity.com/my/friends/add'],
+    store: ['StoreFrontPage', 'https://store\x2esteampowered\x2ecom/'],
+    specials: ['StoreSpecials', 'https://store\x2esteampowered\x2ecom/specials'],
+    wishlist: ['UserWishlist', 'https://store\x2esteampowered\x2ecom/wishlist/'],
+    points: ['PointsShop', 'https://store\x2esteampowered\x2ecom/points/shop/'],
+    recentplayers: ['CurrentlyPlayedWith', 'https://steamcommunity\x2ecom/my/friends/coplay/'],
+    addfriend: ['CommunityAddFriends', 'https://steamcommunity\x2ecom/my/friends/add'],
   };
   const webUrl = (act) => {
     const url = safe(() => host().urlStore.ResolveURL(WEB[act][0]), null) || WEB[act][1];
@@ -892,7 +911,7 @@ const STEAM = (() => {
     store: 'steam://store', downloads: 'steam://open/downloads', settings: 'steam://open/settings', library: 'steam://open/games',
     controller: 'steam://open/settings', remoteplay: 'steam://open/settings', friends: 'steam://open/friends',
     voice: 'steam://open/friends', screenshots: 'steam://open/screenshots', recordings: 'steam://open/screenshots',
-    bigpicture: 'steam://open/bigpicture', browser: 'steam://openurl/https://www.google.com/',
+    bigpicture: 'steam://open/bigpicture', browser: 'steam://openurl/https://www\x2egoogle\x2ecom/',
   };
   // Opens what a non-game item stands for. true when it went to Steam.
   function open(act) {
@@ -904,7 +923,7 @@ const STEAM = (() => {
         case 'store': case 'specials': case 'wishlist': case 'points': case 'recentplayers': case 'addfriend':
           return !!n && !!n.SteamWeb && tryIt(() => n.SteamWeb(webUrl(act)));
         case 'browser':                              // Big Picture's web browser, the overlay's, or the desktop's own browser
-          return !!n && !!n.ExternalWeb && tryIt(() => n.ExternalWeb('https://www.google.com/'));
+          return !!n && !!n.ExternalWeb && tryIt(() => n.ExternalWeb('https://www\x2egoogle\x2ecom/'));
         case 'music': case 'voice': {
           // No voice chat on: the Friends tab, where one starts.
           const tab = act === 'voice' && !voiceActive() ? QAM.friends : QAM[act];
@@ -1082,8 +1101,8 @@ const STEAM = (() => {
         const pid = safe(() => inst.params.browserInfo.m_unPID, 0);
         inst.MenuStore.OpenQuickAccessMenu(QAM.friends, true);
         if (safe(() => typeof fa.UIStore.SetQAMFriendsChatExpanded === 'function', false)) fa.UIStore.SetQAMFriendsChatExpanded(true);
-        else host().postMessage({ message: 'QamFriendsExpanded' }, 'https://steamloopback.host');
-        host().postMessage({ message: 'FriendChatOpen', pid, accountID: fr.accountid }, 'https://steamloopback.host');
+        else host().postMessage({ message: 'QamFriendsExpanded' }, 'https://steamloopback\x2ehost');
+        host().postMessage({ message: 'FriendChatOpen', pid, accountID: fr.accountid }, 'https://steamloopback\x2ehost');
         tlog('chat with a friend (Quick Access)');
         return true;
       }
@@ -1099,7 +1118,7 @@ const STEAM = (() => {
   }
   // A friend's Community profile, in Steam's web view.
   function profile(fr) {
-    const n = nav(), url = `https://steamcommunity.com/profiles/${fr.steamid}`;
+    const n = nav(), url = `https://steamcommunity\x2ecom/profiles/${fr.steamid}`;
     if (!fr.steamid) return false;
     try { if (n && n.SteamWeb) { n.SteamWeb(url); tlog('opened a profile'); return true; } } catch (e) { tlog(`profile: ${e && e.message}`); }
     return steamUrl(`steam://openurl/${url}`);
@@ -1128,7 +1147,7 @@ const STEAM = (() => {
         g = { gameid, appid, title: (appid && appTitle(appid)) || x.strShortcutName || 'Other games', shots: [] };
         groups.set(gameid, g);
       }
-      g.shots.push({ src: url.startsWith('https://') ? url : `https://steamloopback.host/${url.replace(/^\//, '')}`, at: +x.nCreated || 0 });
+      g.shots.push({ src: url.startsWith('https://') ? url : `https://steamloopback\x2ehost/${url.replace(/^[/]/, '')}`, at: +x.nCreated || 0 });   // ([/]: see esc)
     }
     const list = [...groups.values()];
     for (const g of list) g.shots.sort((a, b) => b.at - a.at);
@@ -1203,8 +1222,12 @@ const STEAM = (() => {
     } catch (e) { /* the window is going away */ }
   }
   // Big Picture's screensaver (sp.js): Steam's client says when it starts and
-  // ends (Screensaver.NotifyActiveStateChanged; GetActiveState asks). Those
-  // calls live in a module of Steam's webpack bundle, found once by its text.
+  // ends (Screensaver.NotifyActiveStateChanged; GetActiveState asks). Before
+  // Dec 2026 those calls live in a module of Steam's webpack bundle, found by
+  // its text. Steam's client from Dec 2026 is built as ES modules instead, with
+  // no bundle to search: there the notification goes through Steam's WebUI
+  // transport, which Millennium's list of Steam's modules can reach, and
+  // Tungsten registers for it with the message class of Steam's own handler.
   // Its settings are in the shared settingsStore: screensaver_current_id
   // ("uioverride-tungsten" for Tungsten's) and the idle time before it, in
   // seconds (system_idle_screensaver_ac_sec, 0 = never).
@@ -1229,18 +1252,42 @@ const STEAM = (() => {
     }
     return null;
   }
-  let saverService;
+  const SAVER_NOTE = 'Screensaver\x2eNotifyActiveStateChanged#1';
+  function saverViaTransport() {
+    const api = safe(() => host().MILLENNIUM_API, null);
+    if (!api || typeof api.findModuleExport !== 'function') return null;
+    const isTransport = (e) => !!e && typeof e === 'object' && typeof e.SendMsg === 'function'
+      && !!e.messageHandlers && typeof e.messageHandlers.RegisterServiceNotificationHandler === 'function';
+    const reg = safe(() => api.findModuleExport(isTransport).messageHandlers, null);
+    if (!reg) return null;
+    // The message class: from Steam's own handler for it (Big Picture registers
+    // one), else the class itself, by the name its messages give.
+    const cls = safe(() => reg.m_mapServiceMethodHandlers.get(SAVER_NOTE).map((h) => h.msgClass).find((c) => typeof c === 'function'), null)
+      || safe(() => api.findModuleExport((e) => typeof e === 'function' && !!e.prototype && typeof e.prototype.getClassName === 'function'
+        && typeof e.deserializeBinaryFromReader === 'function' && e.prototype.getClassName() === 'CScreensaver_ActiveStateChanged_Notification'), null);
+    if (!cls) return null;
+    return {
+      RegisterForNotifyActiveStateChanged: (cb) => reg.RegisterServiceNotificationHandler({ name: SAVER_NOTE, request: cls }, cb),
+      GetActiveState: () => Promise.reject(new Error('not asked')),   // (only a check at startup)
+    };
+  }
+  let saverService = null, saverLooked = 0;
   function screensaverService() {
-    if (saverService !== undefined) return saverService;
-    saverService = null;
-    const t0 = performance.now(), ex = moduleWith('"Screensaver.NotifyActiveStateChanged#1"');
-    if (ex) {
-      for (const k of Object.keys(ex)) {
+    if (saverService) return saverService;
+    const t0 = performance.now(), first = !saverLooked++;
+    let via = 'webpack';
+    if (webpackRequire()) {
+      if (!first) return null;                       // (searched once: the bundle doesn't change)
+      const ex = moduleWith(`"${SAVER_NOTE}"`);
+      for (const k of Object.keys(ex || {})) {
         const v = safe(() => ex[k], null);
         if (v && typeof v.GetActiveState === 'function' && typeof v.RegisterForNotifyActiveStateChanged === 'function') { saverService = v; break; }
       }
+    } else {
+      saverService = saverViaTransport();
+      via = "Millennium's module list";
     }
-    tlog(`screensaver: Steam's screensaver calls ${saverService ? 'found' : 'not found'} (${Math.round(performance.now() - t0)} ms)`);
+    if (saverService || first) tlog(`screensaver: Steam's screensaver calls ${saverService ? `found (${via})` : 'not found'} (${Math.round(performance.now() - t0)} ms)`);
     return saverService;
   }
   function screensaverSetup() {
@@ -1271,7 +1318,38 @@ const STEAM = (() => {
     try { m.CloseSideMenus(); return true; } catch (e) { return false; }
   }
 
+  // Which of the Steam parts Tungsten uses this Steam has, by name (for the
+  // log: after a Steam or Millennium update, the first thing to look at).
+  // Each one Tungsten can do without is noted with what goes missing.
+  function compat() {
+    const w = host() || find((x) => x.SteamUIStore) || {};
+    const has = (fn) => !!safe(fn, false);
+    const checks = [
+      ['the library stores (appStore, collectionStore)', () => !!host()],
+      ['App\x2eGetServicesInitialized', () => typeof w.App.GetServicesInitialized === 'function'],
+      ['SteamUIStore\x2eWindowStore', () => !!w.SteamUIStore.WindowStore],
+      ["this window's Steam instance", () => !!instance()],
+      ['its Navigator (Steam pages)', () => !!nav()],
+      ['its MenuStore (Steam menu, Quick Access)', () => !!menus()],
+      ['appDetailsStore (game details)', () => !!w.appDetailsStore],
+      ['urlStore (store pages)', () => !!w.urlStore],
+      ['downloadsStore (Downloads)', () => !!w.downloadsStore],
+      ['settingsStore (screensaver settings)', () => !!w.settingsStore],
+      ['g_FriendsUIApp (FRIENDS)', () => !!w.g_FriendsUIApp],
+      ['Apps\x2eRunGame (Play)', () => typeof client('Apps').Apps.RunGame === 'function'],
+      ['Apps\x2eRegisterForGameActionStart (launch reports)', () => typeof client('Apps').Apps.RegisterForGameActionStart === 'function'],
+      ['GameSessions lifetime (running games)', () => typeof client('GameSessions').GameSessions.RegisterForAppLifetimeNotifications === 'function'],
+      ["SteamUIStore\x2eGamepadUIAudio (Steam's sounds)", () => !!w.SteamUIStore.GamepadUIAudio],
+    ];
+    checks.push(['appDetailsStore hero art', () => typeof w.appDetailsStore.GetHeroImages === 'function' || typeof w.appDetailsStore.GetHeroImage === 'function']);
+    if (IN_BPM) checks.push(["a way to Steam's screensaver calls (webpack, or Millennium's module list)", () => !!w.webpackChunksteamui || typeof w.MILLENNIUM_API.findModuleExport === 'function']);
+    if (HOST.role === 'main') checks.push(["MainWindowBrowserManager (the window's pages)", () => !!mainHistory()]);
+    const missing = checks.filter(([, test]) => !has(test)).map(([name]) => name);
+    return { missing, total: checks.length };
+  }
+
   return {
+    compat,
     steamUrl, showLibrary, onWebPage, onPageChange,
     instance, open, home, overlayHome, pagePath, openSideMenu, sideMenuOpen, closeSideMenus, overlayUp, takeHomeButton, releaseHomeButton, power, canPower,
     downloads, downloading, downloadAction, friends, chatWith, profile, screenshots,
@@ -1441,8 +1519,8 @@ function setGames(list) {
     old.delete(it.appid);
     if (e.it.sub !== it.sub || e.it.title !== it.title) {
       e.it.title = it.title; e.it.sub = it.sub;
-      e.li.querySelector('.title').textContent = it.title;
-      if (!(launch && launch.li === e.li)) e.li.querySelector('.sub > span').textContent = it.sub;
+      e.li.querySelector('\x2etitle').textContent = it.title;
+      if (!(launch && launch.li === e.li)) e.li.querySelector('\x2esub > span').textContent = it.sub;
     }
     if (it.o) e.it.o = it.o;
     return e;
@@ -1450,7 +1528,7 @@ function setGames(list) {
   for (const e of old.values()) e.li.remove();               // gone from the library
   // Cards keep the library's order in the page. Only new cards and those that
   // changed place are moved (a moved card starts its fade-in again).
-  let spot = trackEls[0].querySelector(':scope > li.game') || nomatchEl;
+  let spot = trackEls[0].querySelector(':scope > li\x2egame') || nomatchEl;
   for (const e of entries) {
     if (e.li === spot) spot = spot.nextElementSibling || nomatchEl;
     else trackEls[0].insertBefore(e.li, spot);
@@ -1491,8 +1569,8 @@ function setApps(list) {
     old.delete(it.appid);
     if (e.it.sub !== it.sub || e.it.title !== it.title) {
       e.it.title = it.title; e.it.sub = it.sub;
-      e.li.querySelector('.title').textContent = it.title;
-      if (!(launch && launch.li === e.li)) e.li.querySelector('.sub > span').textContent = it.sub;
+      e.li.querySelector('\x2etitle').textContent = it.title;
+      if (!(launch && launch.li === e.li)) e.li.querySelector('\x2esub > span').textContent = it.sub;
     }
     return e;
   });
@@ -1517,9 +1595,9 @@ const findApp = (appid) => APPS.find((a) => a.appid === appid) || null;
 function moveTo(it, place) {
   if (!STEAM || !it || !it.appid) { hold('Not available here'); return false; }
   try {
-    const m = JSON.parse(localStorage.getItem('tungsten.apps') || '{}') || {};
+    const m = JSON.parse(localStorage.getItem('tungsten\x2eapps') || '{}') || {};
     m[it.appid] = place;
-    localStorage.setItem('tungsten.apps', JSON.stringify(m));
+    localStorage.setItem('tungsten\x2eapps', JSON.stringify(m));
   } catch (e) { hold('Not available here'); return false; }
   lastLibraryRead = 0;
   refreshLibrary();
@@ -1528,16 +1606,16 @@ function moveTo(it, place) {
   tlog(`moved ${it.appid} to ${place === 'apps' ? 'APPS' : 'GAMES'}`);
   return true;
 }
-window.addEventListener('storage', (e) => { if (e.key === 'tungsten.apps') { lastLibraryRead = 0; refreshLibrary(); } });   // moved in another window
+window.addEventListener('storage', (e) => { if (e.key === 'tungsten\x2eapps') { lastLibraryRead = 0; refreshLibrary(); } });   // moved in another window
 // The Library's subtitle counts what's in it.
 function updateLibraryItem() {
   const installed = GAMES.filter(isGame).length, owned = STEAM && libraryLive ? STEAM.ownedCount() : 0;
   const sub = !installed && !owned ? LIBRARY.sub
     : owned > installed ? `${installed.toLocaleString('en-US')} installed · ${owned.toLocaleString('en-US')} in your library`
     : `${installed.toLocaleString('en-US')} game${installed === 1 ? '' : 's'}, A to Z`;
-  if (sub === LIBRARY.sub && libraryEntry.li.querySelector('.sub > span').textContent === sub) return;
+  if (sub === LIBRARY.sub && libraryEntry.li.querySelector('\x2esub > span').textContent === sub) return;
   LIBRARY.sub = sub;
-  if (!(launch && launch.li === libraryEntry.li)) libraryEntry.li.querySelector('.sub > span').textContent = sub;
+  if (!(launch && launch.li === libraryEntry.li)) libraryEntry.li.querySelector('\x2esub > span').textContent = sub;
 }
 
 /* FRIENDS lists your Steam friends after its own items, the way the PS3's
@@ -1586,15 +1664,15 @@ function setFriends(list) {
     old.delete(String(fr.accountid));
     const prev = e.it.friend;
     e.it.friend = fr;
-    if (e.it.title !== fr.name) { e.it.title = fr.name; e.li.querySelector('.title').textContent = fr.name; }
-    if (e.it.sub !== sub) { e.it.sub = sub; if (!(launch && launch.li === e.li)) e.li.querySelector('.sub > span').textContent = sub; }
+    if (e.it.title !== fr.name) { e.it.title = fr.name; e.li.querySelector('\x2etitle').textContent = fr.name; }
+    if (e.it.sub !== sub) { e.it.sub = sub; if (!(launch && launch.li === e.li)) e.li.querySelector('\x2esub > span').textContent = sub; }
     if (prev.state !== fr.state) { e.li.classList.remove(prev.state); e.li.classList.add(fr.state); }
-    if (prev.avatar !== fr.avatar && fr.avatar) { const img = e.li.querySelector('.ava'); if (img) { img.classList.remove('broken'); img.src = fr.avatar; } }
+    if (prev.avatar !== fr.avatar && fr.avatar) { const img = e.li.querySelector('\x2eava'); if (img) { img.classList.remove('broken'); img.src = fr.avatar; } }
     return e;
   });
   for (const e of old.values()) e.li.remove();             // no longer a friend
   const track = trackEls[c];
-  let spot = track.querySelector(':scope > li.friend');
+  let spot = track.querySelector(':scope > li\x2efriend');
   for (const e of entries) {                                // only rows out of place move
     if (e.li === spot) spot = spot.nextElementSibling;
     else track.insertBefore(e.li, spot);
@@ -2004,7 +2082,7 @@ function setItem(j, quiet = false) {
 
 /* ═════════════════════════ Layer 1 · dwell ═════════════════════════ */
 
-const dwell = $('#dwell'), heroSlot = dwell.querySelector('.hero'), logoSlot = dwell.querySelector('.logo');
+const dwell = $('#dwell'), heroSlot = dwell.querySelector('\x2ehero'), logoSlot = dwell.querySelector('\x2elogo');
 const artCache = new Map();
 let dwellTimer = 0, dwellSeq = 0, fieldOccluded = false;
 
@@ -2205,7 +2283,7 @@ function select() {
     if (!opened) { hold('Not available here'); return false; }
   }
   Sound.confirm();
-  const li = currentEntry().li, span = li.querySelector('.sub > span');
+  const li = currentEntry().li, span = li.querySelector('\x2esub > span');
   launch = { li, span, prev: span.textContent, timer: setTimeout(endLaunch, STEAM ? 1500 : 2400) };
   span.textContent = 'Opening…';
   li.classList.add('launching');
@@ -2227,7 +2305,7 @@ function openApp(it) {
   }
   steamQuietUntil = performance.now() + 1500;                // (Steam's launch sounds)
   Sound.confirm();
-  const li = currentEntry().li, span = li.querySelector('.sub > span');
+  const li = currentEntry().li, span = li.querySelector('\x2esub > span');
   launch = { li, span, prev: span.textContent, timer: setTimeout(endLaunch, STEAM ? 2000 : 2400) };
   span.textContent = 'Opening…';
   li.classList.add('launching');
@@ -2247,7 +2325,7 @@ function hold(text) {
   endLaunch();
   const e = currentEntry();
   if (!e) return;
-  const span = e.li.querySelector('.sub > span');
+  const span = e.li.querySelector('\x2esub > span');
   launch = { li: e.li, span, prev: span.textContent, timer: setTimeout(endLaunch, 2400) };
   span.textContent = text;
   Sound.back();
@@ -2284,7 +2362,7 @@ function back() {
    (see "In-game"). Input is held for the duration (M still mutes).          */
 
 const BOOT = { dark: 350, show: 750, hide: 1400, end: 1600 };   // ms
-const bootEl = $('#boot'), bootMark = bootEl.querySelector('.mark');
+const bootEl = $('#boot'), bootMark = bootEl.querySelector('\x2emark');
 let boot = null;
 
 // A second copy of the clear logo (the dwell layer keeps the original).
@@ -2482,7 +2560,7 @@ coldEl.addEventListener('click', (e) => { if (e.isTrusted) { Sound.unlock(); ski
    else going on (no game, launch, cold boot, Steam menu or Steam page).   */
 
 const AMBIENT = { lead: 3, fade: 2000, back: 300, ret: 1200, settle: 2500, latency: 100 };   // s, then ms
-const ambient = { on: false, saver: false, at: 0, timer: 0, tint: null, swallowUntil: 0, saverPress: 0 };
+const ambient = { on: false, saver: false, at: 0, timer: 0, tint: null, swallowUntil: 0, saverPress: 0, hooked: false };
 let lastInputAt = performance.now();
 
 // Any input at all (keys, the controller, the mouse) counts as activity. If
@@ -2546,7 +2624,9 @@ function checkIdle() {
   const ok = active && !under && !session && !boot && !dipping && !powering && !cold && !launch;
   if (!ok) { if (ambient.on) endAmbient(); return; }
   const setup = STEAM.screensaverSetup();
-  if (!setup || !/^uioverride-tungsten$/i.test(setup.id) || !(setup.secs > 0)) { if (ambient.on) endAmbient(); return; }
+  // Without Steam's word on when the screensaver ends, the menu would stay
+  // put away after it: so no fade then, and the screensaver simply comes over the menu.
+  if (!ambient.hooked || !setup || !/^uioverride-tungsten$/i.test(setup.id) || !(setup.secs > 0)) { if (ambient.on) endAmbient(); return; }
   const idle = (performance.now() - lastInputAt) / 1000;
   if (!ambient.on && idle >= setup.secs - AMBIENT.lead) { startAmbient(); tlog(`screensaver due in ${Math.round(setup.secs - idle)} s: the menu fades`); }
 }
@@ -2604,8 +2684,8 @@ const POWER = [
   { id: 'restartsteam', label: 'Restart Steam', confirm: true, doing: 'Restarting Steam', bpm: true },
   { id: 'exitsteam', label: 'Exit Steam', confirm: true, doing: 'Closing Steam', bpm: true },
 ];
-const drawerEl = $('#drawer'), drawerGame = $('#drawer-game'), drawerBar = drawerEl.querySelector('.bar');
-const drawerEyebrow = drawerEl.querySelector('.eyebrow'), drawerList = drawerEl.querySelector('ul');
+const drawerEl = $('#drawer'), drawerGame = $('#drawer-game'), drawerBar = drawerEl.querySelector('\x2ebar');
+const drawerEyebrow = drawerEl.querySelector('\x2eeyebrow'), drawerList = drawerEl.querySelector('ul');
 const drawer = { open: false, sel: 0, kind: '', items: [], armed: -1, armTimer: 0, at: 0 };
 let optionEls = [];
 function fillDrawer(kind, items) {
@@ -2739,7 +2819,7 @@ function drawerActivate() {
     if (!done) { hold('Not available here'); return false; }
     Sound.confirm();
     lastOpenedAt = performance.now();
-    const e = currentEntry(), span = e.li.querySelector('.sub > span');
+    const e = currentEntry(), span = e.li.querySelector('\x2esub > span');
     endLaunch();
     launch = { li: e.li, span, prev: span.textContent, timer: setTimeout(endLaunch, 1500) };
     span.textContent = 'Opening…';
@@ -2856,7 +2936,7 @@ function endPowerFade() {
    - in the in-game overlay (Shift + Tab), over the game itself. Resume closes
      the overlay.                                                            */
 
-const gameFeed = $('#game .feed'), nowTitle = $('#nowplaying .t');
+const gameFeed = $('#game \x2efeed'), nowTitle = $('#nowplaying \x2et');
 let session = null;             // { it, menu, actions, live, pending, quitArmed }
 let dipping = false;            // a short fade through black (quitting)
 const QUIT_SUB = QUIT.sub;
@@ -2972,13 +3052,13 @@ function disarmQuit() {
   session.quitArmed = false;
   clearTimeout(session.quitTimer);
   const q = session.actions[1];
-  if (q) q.li.querySelector('.sub > span').textContent = QUIT.sub;
+  if (q) q.li.querySelector('\x2esub > span').textContent = QUIT.sub;
 }
 function quitGame() {
   if (!session || dipping) return false;
   const it = session.it;
   if (session.live) {
-    const span = session.actions[1].li.querySelector('.sub > span');
+    const span = session.actions[1].li.querySelector('\x2esub > span');
     if (session.closing) return false;
     if (!session.quitArmed) {
       session.quitArmed = true;
@@ -3060,20 +3140,20 @@ function toggleInGame() {
    Right half of the screen while the cross stays at 22vw. It follows the
    focused game, and folds away on Esc, Space or a click outside it.        */
 
-const inspectorEl = $('#inspector'), inspectorBody = inspectorEl.querySelector('.scroll');
+const inspectorEl = $('#inspector'), inspectorBody = inspectorEl.querySelector('\x2escroll');
 const inspector = { open: false, it: null, focus: 0, sub: -1, view: 'game', entry: null, page: null, timer: 0, sig: '' };
 // Favorites are shared by all of Tungsten's windows: read again before each
 // change, and followed when another window changes them.
 const favorites = new Set();
 function readFavorites() {
   try {
-    const ids = JSON.parse(localStorage.getItem('tungsten.favorites') || '[]');
+    const ids = JSON.parse(localStorage.getItem('tungsten\x2efavorites') || '[]');
     favorites.clear();
     if (Array.isArray(ids)) ids.forEach((id) => favorites.add(id));
   } catch (e) { /* storage unavailable */ }
 }
 readFavorites();
-window.addEventListener('storage', (e) => { if (e.key === 'tungsten.favorites') readFavorites(); });
+window.addEventListener('storage', (e) => { if (e.key === 'tungsten\x2efavorites') readFavorites(); });
 
 const GEAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${gearPath(12, 12, 9, 6.8, 8)}"/><circle cx="12" cy="12" r="2.8"/></svg>`;
 const STAR_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${starPath(12, 12.6, 8.6, 3.9)}"/></svg>`;
@@ -3089,9 +3169,9 @@ function sampleDetails(it) {
   const d = DETAILS[it.appid] || { played: '', hours: 0, achTotal: 0, achDone: 0, ach: [], shots: [], dlc: [], friends: [] };
   return {
     played: d.played, hours: `${d.hours} hrs`, cloud: { text: 'Up to Date', ok: true },
-    ach: { total: d.achTotal, done: d.achDone, badges: d.ach.map(([name, icon], k) => ({ name, src: `${ACH_CDN}${it.appid}/${icon}.jpg`, locked: k === 3 })) },
+    ach: { total: d.achTotal, done: d.achDone, badges: d.ach.map(([name, icon], k) => ({ name, src: `${ACH_CDN}${it.appid}/${icon}\x2ejpg`, locked: k === 3 })) },
     friends: d.friends,
-    shots: d.shots.map((p) => ({ thumb: `${CDN}${it.appid}/${p}.600x338.jpg`, full: `${CDN}${it.appid}/${p}.1920x1080.jpg` })),
+    shots: d.shots.map((p) => ({ thumb: `${CDN}${it.appid}/${p}.600x338\x2ejpg`, full: `${CDN}${it.appid}/${p}.1920x1080\x2ejpg` })),
     shotsNote: '',
     dlc: d.dlc.map(([id, name, img]) => ({ name, src: `${CDN}${id}/${img}` })),
     dlcNote: 'No DLC for this game',
@@ -3161,7 +3241,7 @@ function fillInspector(it, refresh = false) {
   inspectorBody.innerHTML = inspectorHTML(it);
   inspectorBody.scrollTop = keep;
   insFocus(refresh ? inspector.focus : 0, false);      // a new game starts on Play
-  const bar = inspectorBody.querySelector('.ach-bar > span');
+  const bar = inspectorBody.querySelector('\x2each-bar > span');
   if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = `${bar.dataset.w}%`; }));   // fills in
 }
 
@@ -3218,7 +3298,7 @@ inspectorEl.addEventListener('click', (e) => {
       readFavorites();
       if (favorites.has(it.appid)) favorites.delete(it.appid); else favorites.add(it.appid);
       b.setAttribute('aria-pressed', String(favorites.has(it.appid)));
-      try { localStorage.setItem('tungsten.favorites', JSON.stringify([...favorites])); } catch (err) { /* storage unavailable */ }
+      try { localStorage.setItem('tungsten\x2efavorites', JSON.stringify([...favorites])); } catch (err) { /* storage unavailable */ }
       Sound.tick(0.8);
       break;
     }
@@ -3256,8 +3336,8 @@ function timeLeft(secs) {
 // Steam's cache, the CDN); a picture that doesn't load hands over to the next.
 function headerArt(appid) {
   const g = findGame(appid);
-  const cache = STEAM ? [`/assets/${appid}/header.jpg`, `/assets/${appid}_header.jpg`] : [];   // (Steam keeps art for games not installed too)
-  const urls = [...(g ? artUrls(g, 'thumb') : cache), `${CDN}${appid}/header.jpg`];
+  const cache = STEAM ? [`/assets/${appid}/header\x2ejpg`, `/assets/${appid}_header\x2ejpg`] : [];   // (Steam keeps art for games not installed too)
+  const urls = [...(g ? artUrls(g, 'thumb') : cache), `${CDN}${appid}/header\x2ejpg`];
   return [...new Set(urls)];
 }
 const artImg = (cls, appid) => { const urls = headerArt(appid); return `<img class="${cls}" src="${esc(urls[0])}" data-next="${esc(urls.slice(1).join('|'))}" alt="" loading="lazy" decoding="async">`; };
@@ -3410,13 +3490,13 @@ function refreshDownloads() {
   if (downloadsSig(d) !== inspector.sig) { fillPage(true); return; }
   const cur = d.queued.find((x) => x.active);
   if (!cur) return;
-  const row = inspectorBody.querySelector(`.dl-row.active[data-appid="${cur.appid}"]`);
+  const row = inspectorBody.querySelector(`\x2edl-row\x2eactive[data-appid="${cur.appid}"]`);
   if (row) {
-    const bar = row.querySelector('.dl-bar > span');
+    const bar = row.querySelector('\x2edl-bar > span');
     if (bar) bar.style.transform = barShift(cur.pct);
-    const meta = row.querySelector('.dl-meta');
+    const meta = row.querySelector('\x2edl-meta');
     if (meta) meta.textContent = [cur.total ? `${gb(cur.done)} of ${gb(cur.total)}` : '', d.paused ? 'Paused' : speedText(cur.bps), d.paused ? '' : timeLeft(cur.secs)].filter(Boolean).join(' · ');
-    const count = row.closest('.ins-sec').querySelector('.sec-head .count');
+    const count = row.closest('\x2eins-sec').querySelector('\x2esec-head \x2ecount');
     if (count) count.textContent = `${Math.floor(cur.pct)}%`;
   }
   const v = (k) => inspectorBody.querySelector(`[data-v="${k}"]`);
@@ -3456,17 +3536,17 @@ function screenshotsHTML(p) {
    - Circle clears a search first, then goes back to GAMES.
    The ribbons stay behind it the whole time. What it shows and the game it
    was on are remembered. Only the rows near the focus are in the page.     */
-const libraryEl = $('#library'), libTrack = libraryEl.querySelector('.lib-track'), libRowEl = libraryEl.querySelector('.lib-row');
-const libNameEl = libraryEl.querySelector('.lib-name'), libNumEl = libraryEl.querySelector('.lib-n');
-const libCountEl = libraryEl.querySelector('.lib-count'), libEmptyEl = libraryEl.querySelector('.lib-empty');
+const libraryEl = $('#library'), libTrack = libraryEl.querySelector('\x2elib-track'), libRowEl = libraryEl.querySelector('\x2elib-row');
+const libNameEl = libraryEl.querySelector('\x2elib-name'), libNumEl = libraryEl.querySelector('\x2elib-n');
+const libCountEl = libraryEl.querySelector('\x2elib-count'), libEmptyEl = libraryEl.querySelector('\x2elib-empty');
 const LIB_ROWS_KEPT = 120;           // rows kept ready for coming back to (the oldest beyond that are let go)
 const libView = { filter: 'all', focus: 0 };   // what it shows, and the game it was last on (both kept)
 try {
-  const s = JSON.parse(localStorage.getItem('tungsten.library') || '{}');
+  const s = JSON.parse(localStorage.getItem('tungsten\x2elibrary') || '{}');
   if (typeof s.filter === 'string') libView.filter = s.filter;
   if (Number.isFinite(s.focus)) libView.focus = s.focus;
 } catch (e) { /* storage unavailable */ }
-const saveLibView = () => { try { localStorage.setItem('tungsten.library', JSON.stringify({ filter: libView.filter, focus: libView.focus })); } catch (e) { /* storage unavailable */ } };
+const saveLibView = () => { try { localStorage.setItem('tungsten\x2elibrary', JSON.stringify({ filter: libView.filter, focus: libView.focus })); } catch (e) { /* storage unavailable */ } };
 const LIB_COLLATOR = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 const DL_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.8v6M3.4 5.6 6 8.2l2.6-2.6M2.2 10.2h7.6"/></svg>';
 // p: the library as read when it opened; list: what it shows now (filter,
@@ -3690,7 +3770,7 @@ function libArt() {
     if (e.art) continue;
     if (fastOn && now - e.at < 250) { later = true; continue; }
     e.art = true;
-    const ph = e.li.querySelector('.thumb > .ph');
+    const ph = e.li.querySelector('\x2ethumb > \x2eph');
     if (ph) ph.replaceWith(libThumb(e.g));
   }
   if (later) lib.artTimer = setTimeout(libArt, 60);
@@ -3829,7 +3909,7 @@ function libHold(text, ms = 2400) {
   libEndHold();
   const e = lib.rows.get((lib.list[lib.sel] || {}).appid);
   if (!e) return;
-  const span = e.li.querySelector('.sub > span');
+  const span = e.li.querySelector('\x2esub > span');
   lib.hold = { span, prev: span.textContent, timer: setTimeout(libEndHold, ms) };
   span.textContent = text;
   $('#announce').textContent = text;
@@ -3920,14 +4000,14 @@ function pageAct(b) {
 
 /* Lightbox: screenshots at full size, DLC art. Left / Right step through,
    Esc or a click outside the picture closes it.                            */
-const lightboxEl = $('#lightbox'), lightboxImg = lightboxEl.querySelector('img'), lightboxCap = lightboxEl.querySelector('.cap');
+const lightboxEl = $('#lightbox'), lightboxImg = lightboxEl.querySelector('img'), lightboxCap = lightboxEl.querySelector('\x2ecap');
 const lightbox = { open: false, items: [], k: 0 };
 function showLightboxItem(k) {
   lightbox.k = (k + lightbox.items.length) % lightbox.items.length;
   const item = lightbox.items[lightbox.k];
   lightboxImg.src = item.src;
   lightboxCap.innerHTML = `${esc(item.cap)}${lightbox.items.length > 1 ? `<span class="n">${lightbox.k + 1} / ${lightbox.items.length}</span>` : ''}`;
-  lightboxEl.querySelectorAll('.nav').forEach((n) => { n.hidden = lightbox.items.length < 2; });
+  lightboxEl.querySelectorAll('\x2enav').forEach((n) => { n.hidden = lightbox.items.length < 2; });
 }
 function openLightbox(items, k = 0) {
   if (!items.length) return false;
@@ -3954,7 +4034,7 @@ function stepLightbox(dir) {
   return true;
 }
 lightboxEl.addEventListener('click', (e) => {
-  const nav = e.target.closest('.nav');
+  const nav = e.target.closest('\x2enav');
   if (nav) stepLightbox(nav.classList.contains('next') ? 1 : -1);
   else if (e.target !== lightboxImg) closeLightbox(true);
 });
@@ -3971,10 +4051,10 @@ const LIGHTBOX_ACTIONS = {
 // scroll the panel; a button far below is scrolled to first.
 // The stops for the focus ring, in page order. On Downloads each row is one
 // stop (its buttons are picked with Left / Right, see rowButtons).
-const insTargets = () => [...inspectorBody.querySelectorAll(inspector.view === 'downloads' ? '[data-act]:not(.dl-row [data-act]), .dl-row' : '[data-act]')];
+const insTargets = () => [...inspectorBody.querySelectorAll(inspector.view === 'downloads' ? '[data-act]:not(\x2edl-row [data-act]), \x2edl-row' : '[data-act]')];
 const rowButtons = (row) => [...row.querySelectorAll('[data-act]')];
 function insFocus(k, scroll = true, sub = 0) {
-  inspectorBody.querySelectorAll('.pad-focus, .pad-sub').forEach((el) => el.classList.remove('pad-focus', 'pad-sub'));
+  inspectorBody.querySelectorAll('\x2epad-focus, \x2epad-sub').forEach((el) => el.classList.remove('pad-focus', 'pad-sub'));
   const els = insTargets();
   inspector.focus = els.length ? clamp(k, 0, els.length - 1) : -1;
   const el = els[inspector.focus];
@@ -4180,8 +4260,8 @@ function oskCell(r, c) {                                // the key in row r over
 }
 const oskColumn = (r, i) => OSK[r].slice(0, i).reduce((n, cell) => n + (cell.span || 1), 0);
 function oskShow() {
-  oskEl.querySelectorAll('.pad-focus').forEach((el) => el.classList.remove('pad-focus'));
-  const el = oskEl.querySelector(`.key[data-r="${osk.r}"][data-i="${oskCell(osk.r, osk.c)}"]`);
+  oskEl.querySelectorAll('\x2epad-focus').forEach((el) => el.classList.remove('pad-focus'));
+  const el = oskEl.querySelector(`\x2ekey[data-r="${osk.r}"][data-i="${oskCell(osk.r, osk.c)}"]`);
   if (el) el.classList.add('pad-focus');
 }
 function oskMove(dir) {
@@ -4242,7 +4322,7 @@ function oskDone() {                                    // the results stay; the
   return true;
 }
 oskEl.addEventListener('click', (e) => {
-  const b = e.target.closest('.key');
+  const b = e.target.closest('\x2ekey');
   if (!b) return;
   osk.r = +b.dataset.r;
   osk.c = oskColumn(osk.r, +b.dataset.i);
@@ -4442,7 +4522,7 @@ function layoutLegend() {
   root.dataset.ctx = ctx;
   const noCold = IN_OVERLAY || !!session;              // B (Cold Boot) is the launcher's, not the in-game menu's
   const room = root.clientWidth * LEGEND_ROOM;
-  for (const row of legendEl.querySelectorAll('.row')) {
+  for (const row of legendEl.querySelectorAll('\x2erow')) {
     const dropped = new Set();
     const apply = () => {
       let before = false, sep = null;
@@ -4455,7 +4535,7 @@ function layoutLegend() {
     };
     apply();
     if (!room) continue;                                 // (hidden: laid out again when it shows)
-    const order = [...row.querySelectorAll(':scope > .hint[data-drop]')].sort((a, b) => a.dataset.drop - b.dataset.drop);
+    const order = [...row.querySelectorAll(':scope > \x2ehint[data-drop]')].sort((a, b) => a.dataset.drop - b.dataset.drop);
     for (const h of order) {
       if (row.scrollWidth <= room) break;
       if (h.hidden) continue;
@@ -4591,7 +4671,7 @@ function setInputMode(mode) {
   inputMode = mode;
   legendEl.classList.toggle('pad-mode', mode === 'pad');
   searchInput.placeholder = mode === 'pad' ? 'Search' : 'Search...';
-  legendEl.querySelector(`.row.${mode} .tint-hint`).appendChild(toastEl);   // the color toast moves with it
+  legendEl.querySelector(`\x2erow.${mode} \x2etint-hint`).appendChild(toastEl);   // the color toast moves with it
   return true;
 }
 function keyboardUsed() {
@@ -4636,18 +4716,18 @@ function faceGlyph(place, look) {
 }
 function drawPadLook() {
   const look = padLook;
-  for (const btn of legendEl.querySelectorAll('.row.pad .btn[data-k]:not(.trig)')) {
+  for (const btn of legendEl.querySelectorAll('\x2erow\x2epad \x2ebtn[data-k]:not(\x2etrig)')) {
     if (!FACE_PLACE[btn.dataset.k]) continue;
     const g = faceGlyph(placeOfAction(btn.dataset.k, look), look);
     btn.title = g.title;
     btn.innerHTML = g.svg;
   }
   const [l1, r1, l2, r2] = PAD_FAMILIES[look.family].shoulders;
-  for (const btn of legendEl.querySelectorAll('.row.pad .btn.trig')) {
+  for (const btn of legendEl.querySelectorAll('\x2erow\x2epad \x2ebtn\x2etrig')) {
     const name = { pageup: l2, pagedown: r2, left: l1, right: r1 }[btn.dataset.k];
     if (name) { btn.textContent = name; btn.title = name; }
   }
-  const hints = oskEl.querySelector('.osk-hints');
+  const hints = oskEl.querySelector('\x2eosk-hints');
   if (hints) {
     const t = (action) => esc(faceGlyph(placeOfAction(action, look), look).text);
     hints.innerHTML = `<span>${t('tint')} Delete</span><span>${t('options')} Space</span><span>☰ Done</span><span>${t('back')} Close</span>`;
@@ -4748,7 +4828,7 @@ function onKeyDown(e) {
 const isEditable = (t) => !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')));
 function steamOnTop(t) {
   if (!IN_STEAM || !t || !t.getBoundingClientRect || t === document.body || t === document.documentElement || inRoot(t)) return false;
-  if (t.closest && t.closest('.title-area')) return false;
+  if (t.closest && t.closest('\x2etitle-area')) return false;
   const r = t.getBoundingClientRect();
   if (!r.width || !r.height) return false;
   const x = clamp(r.left + r.width / 2, 0, window.innerWidth - 1), y = clamp(r.top + r.height / 2, 0, window.innerHeight - 1);
@@ -4803,7 +4883,7 @@ window.addEventListener('click', (e) => {
   if (!active || !inRoot(e.target)) return;
   if (drawer.open && !drawerEl.contains(e.target)) { e.stopPropagation(); e.preventDefault(); closeDrawer(); return; }
   if (inspector.open && !inspectorEl.contains(e.target) && !lightboxEl.contains(e.target) &&
-      !e.target.closest('#topbar, .actions [data-act="details"]')) {
+      !e.target.closest('#topbar, \x2eactions [data-act="details"]')) {
     e.stopPropagation(); e.preventDefault(); closeInspector();
   }
 }, { capture: true });
@@ -4944,7 +5024,7 @@ function wireItem(e, thumb, meta) {
   for (const el of [thumb, meta]) {
     el.addEventListener('pointerenter', enter);
     el.addEventListener('pointerleave', leave);
-    el.addEventListener('click', (ev) => { if (!ev.target.closest('.actions')) itemClick(e); });
+    el.addEventListener('click', (ev) => { if (!ev.target.closest('\x2eactions')) itemClick(e); });
     el.addEventListener('contextmenu', (ev) => {     // right-click a game (or an app): select it, open its options
       if (!isGame(e.it) && !isApp(e.it)) return;
       ev.preventDefault();
@@ -4959,7 +5039,7 @@ function wireItem(e, thumb, meta) {
   thumb.addEventListener('dblclick', () => {         // double-click the focused game: launch
     if (!inputLocked() && isGame(e.it) && currentEntry() === e) select();
   });
-  const actions = meta.querySelector('.actions');
+  const actions = meta.querySelector('\x2eactions');
   if (actions) actions.addEventListener('click', (ev) => {
     ev.stopPropagation();
     const b = ev.target.closest('[data-act]');
@@ -5617,7 +5697,7 @@ const toggleBtn = (() => {
 // if Steam's title bar isn't found), and Tungsten's top edge just below it.
 function placeToggle() {
   if (!toggleBtn) return;
-  let group = document.querySelector('.title-bar-actions.window-controls') || document.querySelector('.title-bar-actions');
+  let group = document.querySelector('\x2etitle-bar-actions\x2ewindow-controls') || document.querySelector('\x2etitle-bar-actions');
   if (group && !group.getClientRects().length) group = null;            // hidden in this layout
   if (group) {
     if (toggleBtn.parentNode !== group) group.appendChild(toggleBtn);   // a row-reverse flex row: last = leftmost
@@ -5631,11 +5711,25 @@ function placeToggle() {
   if (root.style.top !== `${top}px`) { root.style.top = `${top}px`; onResize(); }
 }
 
-function readEnabled() { try { return localStorage.getItem('tungsten.enabled') !== '0'; } catch (e) { return true; } }
+// The on/off switch is remembered per place: Big Picture (and the in-game
+// overlay, which belongs to it) keep one setting, the Steam desktop window
+// its own. Switching Tungsten off to use the desktop window's own library
+// then never leaves Big Picture without it at the next start. (Before 1.5.3
+// both shared "tungsten.enabled". Big Picture doesn't read that old value, so
+// a switch made in the desktop window can't keep it off; the desktop window
+// keeps it until it has a setting of its own.)
+const ON_KEY = HOST.role === 'main' ? 'tungsten\x2eon\x2edesktop' : 'tungsten\x2eon';
+function readEnabled() {
+  try {
+    const v = localStorage.getItem(ON_KEY);
+    if (v === null && HOST.role === 'main') return localStorage.getItem('tungsten\x2eenabled') !== '0';
+    return v !== '0';
+  } catch (e) { return true; }
+}
 function setEnabled(on, remember = true) {
   enabled = on;
   if (!on && IN_OVERLAY) hideInGameMenu();           // the overlay goes back to Steam's
-  if (remember) { try { localStorage.setItem('tungsten.enabled', on ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
+  if (remember) { try { localStorage.setItem(ON_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
   root.classList.toggle('off', !on);
   if (toggleBtn) {
     toggleBtn.classList.toggle('on', on);
@@ -5674,7 +5768,7 @@ function showOverPage() {
 const VIEW_HOLD_MS = 1200;
 const VIEW_HOLD_LOST_MS = 4000;
 let viewHeld = null, lastViewUp = { t: -1e9, consumed: false };
-const steamHints = [...legendEl.querySelectorAll('.hint.steam-hint')];
+const steamHints = [...legendEl.querySelectorAll('\x2ehint\x2esteam-hint')];
 function viewHolding(on) {
   for (const el of steamHints) {
     el.style.setProperty('--hold', `${VIEW_HOLD_MS}ms`);
@@ -5736,7 +5830,7 @@ function updateActive() {
   }
 }
 document.addEventListener('visibilitychange', updateActive);
-window.addEventListener('storage', (e) => { if (e.key === 'tungsten.enabled') setEnabled(e.newValue !== '0', false); });
+window.addEventListener('storage', (e) => { if (e.key === ON_KEY) setEnabled(e.newValue !== '0', false); });
 
 /* Steam's own pages. Tungsten is the home screen of Big Picture and of the
    in-game overlay, and it covers the library in the Steam window. Steam's
@@ -5830,7 +5924,7 @@ function watchSteamPages() {
     // Steam's page four times a second while it's on screen.)
     const shown = (el) => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
     const dialog = HOST.role !== 'main' &&
-      [...document.querySelectorAll('.FullModalOverlay')].some((el) => !inRoot(el) && shown(el));
+      [...document.querySelectorAll('\x2eFullModalOverlay')].some((el) => !inRoot(el) && shown(el));
     // Starting a game sends Steam to that game's page (Play button, stats).
     // While the game runs, Tungsten stays up there with its in-game menu.
     // When it closes, Steam would stay on that page, so Tungsten sends Steam
@@ -6102,6 +6196,8 @@ function startWithSteam() {
       setGames(list);
       refreshApps();
       if (APPS.length) tlog(`apps: ${APPS.length} (${APPS.slice(0, 6).map((a) => a.title).join(', ')}${APPS.length > 6 ? '…' : ''})`);
+      const c = STEAM.compat();
+      tlog(c.missing.length ? `compat: ${c.total - c.missing.length} of ${c.total} Steam parts found; missing: ${c.missing.join('; ')}` : `compat: all ${c.total} Steam parts found`);
       STEAM.quietWhen(steamQuiet, !IN_OVERLAY);      // Steam's navigation sounds (see STEAM.quietWhen)
       setInterval(() => STEAM.quietWhen(steamQuiet, !IN_OVERLAY), 5000);
       if (!IN_OVERLAY) preloadArt();               // (the in-game menu never shows a game's backdrop)
@@ -6111,10 +6207,13 @@ function startWithSteam() {
       setInterval(updateStatus, 2000);              // the download indicator by the clock
       if (IN_BPM) {                                  // the screensaver hand-off (see "Screensaver")
         setTimeout(() => {
-          const reg = STEAM.onScreensaver(onScreensaver);
-          if (reg) registrations.push(reg);
           const s = STEAM.screensaverSetup();
           if (s) tlog(`screensaver: ${s.id || 'none'} picked, after ${s.secs ? `${s.secs} s` : 'never'}`);
+          (function hook(n) {                          // (Steam's own handler can turn up a little later)
+            const reg = STEAM.onScreensaver(onScreensaver);
+            if (reg) { registrations.push(reg); ambient.hooked = true; return; }
+            if (n > 0) setTimeout(() => hook(n - 1), 10000);
+          })(5);
           setInterval(checkIdle, 500);
         }, 3000);
       }
@@ -6151,12 +6250,17 @@ function startWithSteam() {
       return;
     }
     if (performance.now() - t0 < 20000) { setTimeout(attempt, 500); return; }
-    // Steam's stores never showed up: fall back to the sample library.
-    console.warn('[Tungsten] Steam library not reachable, showing the sample library');
-    tlog('Steam library not reachable after 20 s, showing the sample library');
-    libraryNote = '';
-    setGames(SAMPLE_GAMES);
-    preloadArt();
+    // Steam's stores never showed up. Inside Steam that means this Steam
+    // keeps them somewhere Tungsten doesn't know (an update moved them).
+    // Rather than a launcher with nothing real in it, Tungsten steps aside
+    // for Steam's own screens until the next start (the switch isn't
+    // remembered), and the log says what was missing.
+    const c = STEAM.compat();
+    console.warn(`[Tungsten] Steam library not reachable, stepping aside (missing: ${c.missing.join('; ')})`);
+    tlog(`Steam library not reachable after 20 s: stepping aside for Steam's own screens; missing: ${c.missing.join('; ')}`);
+    libraryNote = 'Steam library not reachable';
+    render();                                          // (the note shows if it's switched back on)
+    setEnabled(false, false);
   })();
   window.addEventListener('pagehide', () => {
     if (IN_OVERLAY) { STEAM.overlayUp(false); STEAM.releaseHomeButton(); }
