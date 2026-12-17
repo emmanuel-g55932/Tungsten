@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'tungsten.html')
 DIST = os.path.join(HERE, 'dist')
 NAME = 'Tungsten'
-VERSION = '1.5.2'
+VERSION = '1.5.3'
 AUTHOR = 'emmanuel-g55932'
 REPO = ('emmanuel-g55932', 'Tungsten')            # GitHub owner and repository (Millennium's store reads it)
 RAW = f'https://raw.githubusercontent.com/{REPO[0]}/{REPO[1]}/main'
@@ -125,6 +125,341 @@ def check_scope(text, where='top'):
     return bad, rules
 
 
+# ---------- Millennium's class remapper ----------
+#
+# Since Millennium 3.7.0, when Steam's interface is the "module build" (Steam's
+# stable client since its Dec 16 2026 update), Millennium rewrites every theme
+# file as it serves it (theme_class_remapper.cc): class names in CSS selectors,
+# and in JavaScript every ".name" it finds inside a string, taken for a
+# selector, becomes Steam's new classes as :is(.a,.b). Tungsten styles and
+# finds only its own elements, and some of its class names (active, fill,
+# ingame, selected) are also names in Steam's table, so that breaks it. The
+# JavaScript scanner also doesn't know regex literals: one quote inside a
+# regex made it read code as strings from there on, and it "fixed" a property
+# access into a selector (msg.Body().active() became msg.Body():is(...)(), a
+# syntax error, so Tungsten never ran at all).
+#
+# So both files are written in a form the remapper leaves alone, with exactly
+# the same meaning:
+#   - CSS: the first letter of every class in a selector as a CSS escape
+#     (.active is written .\61 ctive), which the remapper copies untouched;
+#   - JS: every "." before a letter, "_" or "-" in a string or template text
+#     as \x2e (the same character), so no string holds a ".name".
+# Then the result is read the way Millennium's scanner reads it (a port of
+# its rewrite rules) and the build stops if it finds anything it could
+# rewrite, whatever Steam's class table says. Its other rule (21 to 23
+# character hashed names, Steam's own) can't match Tungsten's code.
+
+CLASS_START = frozenset('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-')
+CLASS_CHAR = CLASS_START | frozenset('0123456789')
+WORDS_BEFORE_REGEX = {'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw',
+                      'case', 'do', 'else', 'yield', 'await'}
+
+
+def js_literal_spans(src):
+    """(start, end, kind) of the text of every string literal and template
+    chunk, from a scan that knows comments, regex literals and ${} nesting.
+    kind: 'string', 'template', or 'tagged' (a tagged template's text, whose
+    raw form its tag can see)."""
+    spans, i, n = [], 0, len(src)
+    stack = [['code', 0]]                      # ['code', brace depth] or ['tmpl', tagged]
+    prev = None                                # the last significant token
+    while i < n:
+        top = stack[-1]
+        if top[0] == 'tmpl':
+            start = i
+            while i < n and src[i] != '`' and not src.startswith('${', i):
+                i += 2 if src[i] == '\\' else 1
+            spans.append((start, min(i, n), 'tagged' if top[1] else 'template'))
+            if i >= n:
+                raise ValueError(f'unterminated template literal at {start}')
+            if src[i] == '`':
+                stack.pop()
+                i += 1
+                prev = ('tmpl', '')
+            else:
+                stack.append(['code', 0])
+                i += 2
+                prev = ('punct', '{')
+            continue
+        c = src[i]
+        if c in ' \t\r\n':
+            i += 1
+        elif src.startswith('//', i):
+            j = src.find('\n', i)
+            i = n if j < 0 else j
+        elif src.startswith('/*', i):
+            j = src.find('*/', i + 2)
+            if j < 0:
+                raise ValueError(f'unterminated comment at {i}')
+            i = j + 2
+        elif c in '"\'':
+            j = i + 1
+            while j < n and src[j] != c:
+                if src[j] == '\n':
+                    raise ValueError(f'unterminated string at {i}')
+                j += 2 if src[j] == '\\' else 1
+            spans.append((i + 1, j, 'string'))
+            i = j + 1
+            prev = ('str', '')
+        elif c == '`':
+            tagged = prev is not None and ((prev[0] == 'word' and prev[1] not in WORDS_BEFORE_REGEX)
+                                           or (prev[0] == 'punct' and prev[1] in ')]') or prev[0] == 'tmpl')
+            stack.append(['tmpl', tagged])
+            i += 1
+        elif c == '/' and (prev is None or (prev[0] == 'punct' and prev[1] not in ')]')
+                           or (prev[0] == 'word' and prev[1] in WORDS_BEFORE_REGEX)):
+            j, in_class = i + 1, False                 # a regex literal
+            while j < n:
+                d = src[j]
+                if d == '\\':
+                    j += 2
+                    continue
+                if d == '\n':
+                    raise ValueError(f'unterminated regex at {i}')
+                if d == '[':
+                    in_class = True
+                elif d == ']':
+                    in_class = False
+                elif d == '/' and not in_class:
+                    break
+                j += 1
+            j += 1
+            while j < n and (src[j].isalnum() or src[j] in '_$'):
+                j += 1
+            i = j
+            prev = ('regex', '')
+        elif c == '{':
+            top[1] += 1
+            prev = ('punct', '{')
+            i += 1
+        elif c == '}':
+            if top[1] == 0 and len(stack) > 1:
+                stack.pop()                            # back into the template's text
+            else:
+                top[1] -= 1
+                prev = ('punct', '}')
+            i += 1
+        elif c.isalpha() or c in '_$' or ord(c) > 127:
+            j = i + 1
+            while j < n and (src[j].isalnum() or src[j] in '_$' or ord(src[j]) > 127):
+                j += 1
+            prev = ('word', src[i:j])
+            i = j
+        elif c.isdigit() or (c == '.' and src[i + 1:i + 2].isdigit()):
+            j = i + 1
+            while j < n and (src[j].isalnum() or src[j] in '._'):
+                j += 1
+            prev = ('num', '')
+            i = j
+        else:
+            prev = ('punct', c)
+            i += 1
+    if len(stack) != 1:
+        raise ValueError('unbalanced template literal or ${}')
+    return spans
+
+
+def escape_js_strings(src):
+    """Every "." before a class-name character in a string or template text
+    written as \\x2e: the same string, with no ".name" for the remapper."""
+    out, last = [], 0
+    for start, end, kind in js_literal_spans(src):
+        if kind == 'tagged' or '.' not in src[start:end]:
+            continue
+        body, k, res = src[start:end], 0, []
+        while k < len(body):
+            ch = body[k]
+            if ch == '\\':
+                if body[k + 1:k + 2] == '.' and body[k + 2:k + 3] in CLASS_START:
+                    res.append('\\x2e')                # "\." is "." too
+                else:
+                    res.append(body[k:k + 2])
+                k += 2
+            elif ch == '.' and k + 1 < len(body) and body[k + 1] in CLASS_START:
+                res.append('\\x2e')
+                k += 1
+            else:
+                res.append(ch)
+                k += 1
+        out.append(src[last:start])
+        out.append(''.join(res))
+        last = end
+    out.append(src[last:])
+    return ''.join(out)
+
+
+def escape_css_classes(text):
+    """The first letter of every class name in a selector as a CSS escape
+    (.active -> .\\61 ctive): the same selector, skipped by the remapper.
+    Declarations, @keyframes and the like are left as they are."""
+    out, last, i, n = [], 0, 0, len(text)
+    stack, seg = ['rules'], 0                  # what the current block holds; where its prelude began
+    while i < n:
+        if text.startswith('/*', i):
+            i = text.index('*/', i) + 2
+            continue
+        ch = text[i]
+        if ch in '"\'':
+            j = i + 1
+            while j < n and text[j] != ch:
+                j += 2 if text[j] == '\\' else 1
+            i = j + 1
+            continue
+        if ch == '{':
+            kind, prelude = stack[-1], text[seg:i]
+            head = re.sub(r'/\*.*?\*/', '', prelude, flags=re.S).strip()
+            if kind == 'rules' and head.startswith(('@media', '@supports', '@container', '@layer')):
+                child = 'rules'
+            elif kind == 'rules' and not head.startswith('@'):
+                child = 'decls'
+                out.append(text[last:seg])
+                out.append(escape_selector(prelude))
+                last = i
+            else:
+                child = 'opaque'
+            stack.append(child)
+            seg = i + 1
+        elif ch == '}':
+            stack.pop()
+            seg = i + 1
+        elif ch == ';' and stack[-1] == 'rules':
+            seg = i + 1
+        i += 1
+    out.append(text[last:])
+    return ''.join(out)
+
+
+def escape_selector(sel):
+    out, i, n = [], 0, len(sel)
+    while i < n:
+        ch = sel[i]
+        if sel.startswith('/*', i):
+            j = sel.index('*/', i) + 2
+            out.append(sel[i:j])
+            i = j
+        elif ch == '\\':
+            out.append(sel[i:i + 2])
+            i += 2
+        elif ch in '"\'[':
+            close = ']' if ch == '[' else ch
+            j = i + 1
+            while j < n and sel[j] != close:
+                j += 2 if sel[j] == '\\' else 1
+            out.append(sel[i:j + 1])
+            i = j + 1
+        elif ch == '.' and i + 1 < n and sel[i + 1] in CLASS_START:
+            out.append('.\\%x ' % ord(sel[i + 1]))
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return ''.join(out)
+
+
+def millennium_js_rewrites(script):
+    """Where Millennium 3.7's rewrite_script could change this script: a port
+    of its scanner (quotes and templates, no regex literals), listing every
+    class-name token it reads as following a "." inside a string."""
+    found, stack, i, n = [], [['code', None, 0]], 0, len(script)
+    while i < n:
+        c, top = script[i], stack[-1]
+        if top[0] == 'quote':
+            if c == '\\' and i + 1 < n:
+                i += 2
+                continue
+            if c == top[1]:
+                stack.pop()
+                i += 1
+                continue
+        elif top[0] == 'tmpl':
+            if c == '\\' and i + 1 < n:
+                i += 2
+                continue
+            if c == '`':
+                stack.pop()
+                i += 1
+                continue
+            if c == '$' and script[i + 1:i + 2] == '{':
+                stack.append(['code', None, 0])
+                i += 2
+                continue
+        else:
+            if c in '"\'':
+                stack.append(['quote', c, 0])
+                i += 1
+                continue
+            if c == '`':
+                stack.append(['tmpl', None, 0])
+                i += 1
+                continue
+            if c == '{':
+                top[2] += 1
+            elif c == '}':
+                if top[2] == 0 and len(stack) > 1:
+                    stack.pop()
+                    i += 1
+                    continue
+                if top[2] > 0:
+                    top[2] -= 1
+            if script.startswith('//', i):
+                j = script.find('\n', i)
+                i = n if j < 0 else j
+                continue
+            if script.startswith('/*', i):
+                j = script.find('*/', i + 2)
+                i = n if j < 0 else j + 2
+                continue
+        if c not in CLASS_CHAR:
+            i += 1
+            continue
+        j = i
+        while j < n and script[j] in CLASS_CHAR:
+            j += 1
+        if stack[-1][0] != 'code' and i > 0 and script[i - 1] == '.' and c in CLASS_START:
+            found.append((script.count('\n', 0, i) + 1, script[max(0, i - 40):j + 10]))
+        i = j
+    return found
+
+
+def millennium_css_rewrites(text):
+    """Class names Millennium 3.7's selector rewrite could change: any "."
+    before a class-name character in a selector, outside escapes, strings,
+    attribute brackets and comments."""
+    found = []
+
+    def scan(sel):                              # step through it as rewrite_selector does
+        i, n = 0, len(sel)
+        while i < n:
+            ch = sel[i]
+            if ch == '\\':
+                i += 2
+            elif ch in '"\'[':
+                close = ']' if ch == '[' else ch
+                j = i + 1
+                while j < n and sel[j] != close:
+                    j += 2 if sel[j] == '\\' else 1
+                i = j + 1
+            elif ch == '.' and i + 1 < n and sel[i + 1] in CLASS_START:
+                j = i + 1
+                while j < n and sel[j] in CLASS_CHAR:
+                    j += 1
+                found.append((sel[i + 1:j], sel[:80]))
+                i = j
+            else:
+                i += 1
+
+    def walk(t):
+        for prelude, body in css_blocks(t):
+            head = prelude.strip()
+            if head.startswith(('@media', '@supports', '@container', '@layer')):
+                walk(body)
+            elif not head.startswith('@'):
+                scan(head)
+    walk(text)
+    return found
+
+
 bad, rule_count = check_scope(css)
 if bad:
     sys.exit('build: CSS scope check failed:\n  ' + '\n  '.join(bad))
@@ -154,7 +489,10 @@ CSS_HEAD = f'''@charset "UTF-8";
    Generated from tungsten.html by build_theme.py. Edit the source and rebuild. */
 
 '''
-css_out = CSS_HEAD + css + '\n'
+css_out = escape_css_classes(CSS_HEAD + css + '\n')       # (see "Millennium's class remapper")
+left = millennium_css_rewrites(css_out)
+if left:
+    sys.exit('build: Millennium could still rewrite these CSS classes:\n  ' + '\n  '.join(f'.{c} in {s}' for c, s in left[:20]))
 
 # ---------- libraryroot.custom.js ----------
 
@@ -174,16 +512,33 @@ JS_HEAD = f'''/* Tungsten {VERSION} · libraryroot.custom.js · Millennium theme
    title bar button. The choice is remembered.
 
    GAMES is your Steam library, read from Steam's own stores (collectionStore,
-   appStore, appDetailsStore). If they can't be reached within 20 seconds, the
-   built-in sample library is shown instead. Play calls
+   appStore, appDetailsStore). If they can't be reached within 20 seconds,
+   Tungsten steps aside for Steam's own screens until the next start, and its
+   log line says which of Steam's parts were missing. Play calls
    SteamClient.Apps.RunGame(gameid, "", -1, 100), falling back to
    steam://rungameid/<appid>.
+
+   Dots in strings are written \\x2e: Millennium 3.7+ rewrites ".name" in
+   theme scripts into Steam's class names (see build_theme.py).
 
    Generated from tungsten.html by build_theme.py. Edit the source and rebuild. */
 
 '''
 markup_js = json.dumps(markup, ensure_ascii=False)
-js_out = JS_HEAD + js.replace("'__TUNGSTEN_MARKUP__'", markup_js, 1) + '\n'
+js_out = escape_js_strings(JS_HEAD + js.replace("'__TUNGSTEN_MARKUP__'", markup_js, 1) + '\n')
+left = millennium_js_rewrites(js_out)
+if left:
+    sys.exit('build: Millennium could still rewrite these script spots (a quote in a regex literal?):\n  '
+             + '\n  '.join(f'line {ln}: {s!r}' for ln, s in left[:20]))
+if shutil.which('node'):                         # the script still parses after all that
+    import subprocess as _sp
+    import tempfile
+    with tempfile.NamedTemporaryFile('w', suffix='.mjs', delete=False, encoding='utf-8') as _t:
+        _t.write(js_out)
+    _r = _sp.run(['node', '--check', _t.name], capture_output=True, text=True)
+    os.unlink(_t.name)
+    if _r.returncode:
+        sys.exit('build: libraryroot.custom.js does not parse:\n' + _r.stderr[-2000:])
 
 # ---------- skin.json ----------
 

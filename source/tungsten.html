@@ -1562,7 +1562,7 @@ function tlog(...parts) {
   try { console.info(msg); } catch (e) { /* no console */ }
   try { if (window.opener && window.opener !== window) window.opener.console.info(msg); } catch (e) { /* not reachable */ }
 }
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 tlog(`${VERSION} started: "${document.title}", ${window.innerWidth}×${window.innerHeight}, ${location.pathname}`);
 window.addEventListener('error', (e) => { if (/Tungsten|libraryroot/.test(String(e.filename || ''))) tlog(`error: ${e.message} (line ${e.lineno})`); });
 window.addEventListener('unhandledrejection', (e) => { const s = String((e.reason && e.reason.stack) || ''); if (/Tungsten|libraryroot/.test(s)) tlog(`error: ${e.reason && e.reason.message}`); });
@@ -1881,7 +1881,13 @@ else for (const cat of CATEGORIES) cat.items = cat.items.filter((it) => it.act !
 /* ═════════════════════════ Helpers ═════════════════════════ */
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// (\x22 is the double quote. Millennium 3.7+ scans theme scripts for class
+// names and doesn't know regex literals: a quote in one reads to it as the
+// start of a string, and an escaped slash before the closing one (\//) as a
+// comment. Either way it then rewrites real code. So regexes here avoid
+// quotes and \// ([/] for a slash). The build checks for it: see
+// "Millennium's class remapper" in build_theme.py.)
+const esc = (s) => s.replace(/[&<>\x22]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nodeFrom = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 let uid = 0;
 
@@ -2240,7 +2246,10 @@ const STEAM = (() => {
     const w = host(), ds = w && w.appDetailsStore;
     if (!ds) return;
     try { await withTimeout(Promise.resolve(ds.RequestAppDetails(it.appid)), 4000); } catch (e) { /* use the fallbacks */ }
-    it.art.hero = dedupe([...safe(() => Array.from(ds.GetHeroImages(it.o).rgHeroImages), []), ...it.art.hero]);
+    // (Steam's client from Dec 2026 has GetHeroImage, one URL, instead of GetHeroImages.)
+    const heroes = safe(() => (typeof ds.GetHeroImages === 'function' ? Array.from(ds.GetHeroImages(it.o).rgHeroImages)
+      : [ds.GetHeroImage(it.o).strHeroURL].filter(Boolean)), []);
+    it.art.hero = dedupe([...heroes, ...it.art.hero]);
     it.art.logo = dedupe([...safe(() => Array.from(ds.GetLogoImages(it.o).rgLogoImages), []), ...it.art.logo]);
   }
 
@@ -2263,7 +2272,13 @@ const STEAM = (() => {
   async function details(it) {
     const [d, o] = [await appDetails(it.appid), safe(() => host().appStore.GetAppOverviewByAppID(it.appid), null) || it.o];
     const cloud = safe(() => o.local_per_client_data.cloud_status, null) ?? (d && d.eCloudStatus);
-    const ach = (d && d.achievements) || {};
+    let ach = (d && d.achievements) || {};
+    // Steam's client from Dec 2026 loads a game's achievement list on request.
+    const ds = safe(() => host().appDetailsStore, null);
+    if (ach.vecHighlight === undefined && ach.nTotal > 0 && ds && typeof ds.RequestAchievements === 'function') {
+      try { await withTimeout(Promise.resolve(ds.RequestAchievements(it.appid)), 3000); } catch (e) { /* counts only */ }
+      ach = safe(() => ds.GetAppDetails(it.appid).achievements, null) || ach;
+    }
     const got = safe(() => Array.from(ach.vecHighlight), []).filter((a) => a.bAchieved !== false);
     const todo = safe(() => Array.from(ach.vecUnachieved), []);
     const img = (a) => (a.strImage && !/^https?:/.test(a.strImage) ? `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/${it.appid}/${a.strImage}` : a.strImage || '');
@@ -2355,7 +2370,7 @@ const STEAM = (() => {
   function instance() {
     const ws = safe(() => host().SteamUIStore.WindowStore, null);
     if (!ws) return null;
-    const pid = IN_OVERLAY ? +((/^SP Overlay:\s*(\d+)\//.exec(document.title || '') || [])[1] || 0) : 0;   // the game's process
+    const pid = IN_OVERLAY ? +((/^SP Overlay:\s*(\d+)[/]/.exec(document.title || '') || [])[1] || 0) : 0;   // the game's process ([/]: see esc)
     return safe(() => ws.GetWindowInstanceFromWindow(window), null)
       || (IN_BPM ? safe(() => ws.GamepadUIMainWindowInstance, null) : null)
       || (pid ? safe(() => ws.GetInstanceForPID(pid), null) : null)
@@ -2628,7 +2643,7 @@ const STEAM = (() => {
         g = { gameid, appid, title: (appid && appTitle(appid)) || x.strShortcutName || 'Other games', shots: [] };
         groups.set(gameid, g);
       }
-      g.shots.push({ src: url.startsWith('https://') ? url : `https://steamloopback.host/${url.replace(/^\//, '')}`, at: +x.nCreated || 0 });
+      g.shots.push({ src: url.startsWith('https://') ? url : `https://steamloopback.host/${url.replace(/^[/]/, '')}`, at: +x.nCreated || 0 });   // ([/]: see esc)
     }
     const list = [...groups.values()];
     for (const g of list) g.shots.sort((a, b) => b.at - a.at);
@@ -2703,8 +2718,12 @@ const STEAM = (() => {
     } catch (e) { /* the window is going away */ }
   }
   // Big Picture's screensaver (sp.js): Steam's client says when it starts and
-  // ends (Screensaver.NotifyActiveStateChanged; GetActiveState asks). Those
-  // calls live in a module of Steam's webpack bundle, found once by its text.
+  // ends (Screensaver.NotifyActiveStateChanged; GetActiveState asks). Before
+  // Dec 2026 those calls live in a module of Steam's webpack bundle, found by
+  // its text. Steam's client from Dec 2026 is built as ES modules instead, with
+  // no bundle to search: there the notification goes through Steam's WebUI
+  // transport, which Millennium's list of Steam's modules can reach, and
+  // Tungsten registers for it with the message class of Steam's own handler.
   // Its settings are in the shared settingsStore: screensaver_current_id
   // ("uioverride-tungsten" for Tungsten's) and the idle time before it, in
   // seconds (system_idle_screensaver_ac_sec, 0 = never).
@@ -2729,18 +2748,42 @@ const STEAM = (() => {
     }
     return null;
   }
-  let saverService;
+  const SAVER_NOTE = 'Screensaver.NotifyActiveStateChanged#1';
+  function saverViaTransport() {
+    const api = safe(() => host().MILLENNIUM_API, null);
+    if (!api || typeof api.findModuleExport !== 'function') return null;
+    const isTransport = (e) => !!e && typeof e === 'object' && typeof e.SendMsg === 'function'
+      && !!e.messageHandlers && typeof e.messageHandlers.RegisterServiceNotificationHandler === 'function';
+    const reg = safe(() => api.findModuleExport(isTransport).messageHandlers, null);
+    if (!reg) return null;
+    // The message class: from Steam's own handler for it (Big Picture registers
+    // one), else the class itself, by the name its messages give.
+    const cls = safe(() => reg.m_mapServiceMethodHandlers.get(SAVER_NOTE).map((h) => h.msgClass).find((c) => typeof c === 'function'), null)
+      || safe(() => api.findModuleExport((e) => typeof e === 'function' && !!e.prototype && typeof e.prototype.getClassName === 'function'
+        && typeof e.deserializeBinaryFromReader === 'function' && e.prototype.getClassName() === 'CScreensaver_ActiveStateChanged_Notification'), null);
+    if (!cls) return null;
+    return {
+      RegisterForNotifyActiveStateChanged: (cb) => reg.RegisterServiceNotificationHandler({ name: SAVER_NOTE, request: cls }, cb),
+      GetActiveState: () => Promise.reject(new Error('not asked')),   // (only a check at startup)
+    };
+  }
+  let saverService = null, saverLooked = 0;
   function screensaverService() {
-    if (saverService !== undefined) return saverService;
-    saverService = null;
-    const t0 = performance.now(), ex = moduleWith('"Screensaver.NotifyActiveStateChanged#1"');
-    if (ex) {
-      for (const k of Object.keys(ex)) {
+    if (saverService) return saverService;
+    const t0 = performance.now(), first = !saverLooked++;
+    let via = 'webpack';
+    if (webpackRequire()) {
+      if (!first) return null;                       // (searched once: the bundle doesn't change)
+      const ex = moduleWith(`"${SAVER_NOTE}"`);
+      for (const k of Object.keys(ex || {})) {
         const v = safe(() => ex[k], null);
         if (v && typeof v.GetActiveState === 'function' && typeof v.RegisterForNotifyActiveStateChanged === 'function') { saverService = v; break; }
       }
+    } else {
+      saverService = saverViaTransport();
+      via = "Millennium's module list";
     }
-    tlog(`screensaver: Steam's screensaver calls ${saverService ? 'found' : 'not found'} (${Math.round(performance.now() - t0)} ms)`);
+    if (saverService || first) tlog(`screensaver: Steam's screensaver calls ${saverService ? `found (${via})` : 'not found'} (${Math.round(performance.now() - t0)} ms)`);
     return saverService;
   }
   function screensaverSetup() {
@@ -2771,7 +2814,38 @@ const STEAM = (() => {
     try { m.CloseSideMenus(); return true; } catch (e) { return false; }
   }
 
+  // Which of the Steam parts Tungsten uses this Steam has, by name (for the
+  // log: after a Steam or Millennium update, the first thing to look at).
+  // Each one Tungsten can do without is noted with what goes missing.
+  function compat() {
+    const w = host() || find((x) => x.SteamUIStore) || {};
+    const has = (fn) => !!safe(fn, false);
+    const checks = [
+      ['the library stores (appStore, collectionStore)', () => !!host()],
+      ['App.GetServicesInitialized', () => typeof w.App.GetServicesInitialized === 'function'],
+      ['SteamUIStore.WindowStore', () => !!w.SteamUIStore.WindowStore],
+      ["this window's Steam instance", () => !!instance()],
+      ['its Navigator (Steam pages)', () => !!nav()],
+      ['its MenuStore (Steam menu, Quick Access)', () => !!menus()],
+      ['appDetailsStore (game details)', () => !!w.appDetailsStore],
+      ['urlStore (store pages)', () => !!w.urlStore],
+      ['downloadsStore (Downloads)', () => !!w.downloadsStore],
+      ['settingsStore (screensaver settings)', () => !!w.settingsStore],
+      ['g_FriendsUIApp (FRIENDS)', () => !!w.g_FriendsUIApp],
+      ['Apps.RunGame (Play)', () => typeof client('Apps').Apps.RunGame === 'function'],
+      ['Apps.RegisterForGameActionStart (launch reports)', () => typeof client('Apps').Apps.RegisterForGameActionStart === 'function'],
+      ['GameSessions lifetime (running games)', () => typeof client('GameSessions').GameSessions.RegisterForAppLifetimeNotifications === 'function'],
+      ["SteamUIStore.GamepadUIAudio (Steam's sounds)", () => !!w.SteamUIStore.GamepadUIAudio],
+    ];
+    checks.push(['appDetailsStore hero art', () => typeof w.appDetailsStore.GetHeroImages === 'function' || typeof w.appDetailsStore.GetHeroImage === 'function']);
+    if (IN_BPM) checks.push(["a way to Steam's screensaver calls (webpack, or Millennium's module list)", () => !!w.webpackChunksteamui || typeof w.MILLENNIUM_API.findModuleExport === 'function']);
+    if (HOST.role === 'main') checks.push(["MainWindowBrowserManager (the window's pages)", () => !!mainHistory()]);
+    const missing = checks.filter(([, test]) => !has(test)).map(([name]) => name);
+    return { missing, total: checks.length };
+  }
+
   return {
+    compat,
     steamUrl, showLibrary, onWebPage, onPageChange,
     instance, open, home, overlayHome, pagePath, openSideMenu, sideMenuOpen, closeSideMenus, overlayUp, takeHomeButton, releaseHomeButton, power, canPower,
     downloads, downloading, downloadAction, friends, chatWith, profile, screenshots,
@@ -3982,7 +4056,7 @@ coldEl.addEventListener('click', (e) => { if (e.isTrusted) { Sound.unlock(); ski
    else going on (no game, launch, cold boot, Steam menu or Steam page).   */
 
 const AMBIENT = { lead: 3, fade: 2000, back: 300, ret: 1200, settle: 2500, latency: 100 };   // s, then ms
-const ambient = { on: false, saver: false, at: 0, timer: 0, tint: null, swallowUntil: 0, saverPress: 0 };
+const ambient = { on: false, saver: false, at: 0, timer: 0, tint: null, swallowUntil: 0, saverPress: 0, hooked: false };
 let lastInputAt = performance.now();
 
 // Any input at all (keys, the controller, the mouse) counts as activity. If
@@ -4046,7 +4120,9 @@ function checkIdle() {
   const ok = active && !under && !session && !boot && !dipping && !powering && !cold && !launch;
   if (!ok) { if (ambient.on) endAmbient(); return; }
   const setup = STEAM.screensaverSetup();
-  if (!setup || !/^uioverride-tungsten$/i.test(setup.id) || !(setup.secs > 0)) { if (ambient.on) endAmbient(); return; }
+  // Without Steam's word on when the screensaver ends, the menu would stay
+  // put away after it: so no fade then, and the screensaver simply comes over the menu.
+  if (!ambient.hooked || !setup || !/^uioverride-tungsten$/i.test(setup.id) || !(setup.secs > 0)) { if (ambient.on) endAmbient(); return; }
   const idle = (performance.now() - lastInputAt) / 1000;
   if (!ambient.on && idle >= setup.secs - AMBIENT.lead) { startAmbient(); tlog(`screensaver due in ${Math.round(setup.secs - idle)} s: the menu fades`); }
 }
@@ -7131,11 +7207,25 @@ function placeToggle() {
   if (root.style.top !== `${top}px`) { root.style.top = `${top}px`; onResize(); }
 }
 
-function readEnabled() { try { return localStorage.getItem('tungsten.enabled') !== '0'; } catch (e) { return true; } }
+// The on/off switch is remembered per place: Big Picture (and the in-game
+// overlay, which belongs to it) keep one setting, the Steam desktop window
+// its own. Switching Tungsten off to use the desktop window's own library
+// then never leaves Big Picture without it at the next start. (Before 1.5.3
+// both shared "tungsten.enabled". Big Picture doesn't read that old value, so
+// a switch made in the desktop window can't keep it off; the desktop window
+// keeps it until it has a setting of its own.)
+const ON_KEY = HOST.role === 'main' ? 'tungsten.on.desktop' : 'tungsten.on';
+function readEnabled() {
+  try {
+    const v = localStorage.getItem(ON_KEY);
+    if (v === null && HOST.role === 'main') return localStorage.getItem('tungsten.enabled') !== '0';
+    return v !== '0';
+  } catch (e) { return true; }
+}
 function setEnabled(on, remember = true) {
   enabled = on;
   if (!on && IN_OVERLAY) hideInGameMenu();           // the overlay goes back to Steam's
-  if (remember) { try { localStorage.setItem('tungsten.enabled', on ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
+  if (remember) { try { localStorage.setItem(ON_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
   root.classList.toggle('off', !on);
   if (toggleBtn) {
     toggleBtn.classList.toggle('on', on);
@@ -7236,7 +7326,7 @@ function updateActive() {
   }
 }
 document.addEventListener('visibilitychange', updateActive);
-window.addEventListener('storage', (e) => { if (e.key === 'tungsten.enabled') setEnabled(e.newValue !== '0', false); });
+window.addEventListener('storage', (e) => { if (e.key === ON_KEY) setEnabled(e.newValue !== '0', false); });
 
 /* Steam's own pages. Tungsten is the home screen of Big Picture and of the
    in-game overlay, and it covers the library in the Steam window. Steam's
@@ -7602,6 +7692,8 @@ function startWithSteam() {
       setGames(list);
       refreshApps();
       if (APPS.length) tlog(`apps: ${APPS.length} (${APPS.slice(0, 6).map((a) => a.title).join(', ')}${APPS.length > 6 ? '…' : ''})`);
+      const c = STEAM.compat();
+      tlog(c.missing.length ? `compat: ${c.total - c.missing.length} of ${c.total} Steam parts found; missing: ${c.missing.join('; ')}` : `compat: all ${c.total} Steam parts found`);
       STEAM.quietWhen(steamQuiet, !IN_OVERLAY);      // Steam's navigation sounds (see STEAM.quietWhen)
       setInterval(() => STEAM.quietWhen(steamQuiet, !IN_OVERLAY), 5000);
       if (!IN_OVERLAY) preloadArt();               // (the in-game menu never shows a game's backdrop)
@@ -7611,10 +7703,13 @@ function startWithSteam() {
       setInterval(updateStatus, 2000);              // the download indicator by the clock
       if (IN_BPM) {                                  // the screensaver hand-off (see "Screensaver")
         setTimeout(() => {
-          const reg = STEAM.onScreensaver(onScreensaver);
-          if (reg) registrations.push(reg);
           const s = STEAM.screensaverSetup();
           if (s) tlog(`screensaver: ${s.id || 'none'} picked, after ${s.secs ? `${s.secs} s` : 'never'}`);
+          (function hook(n) {                          // (Steam's own handler can turn up a little later)
+            const reg = STEAM.onScreensaver(onScreensaver);
+            if (reg) { registrations.push(reg); ambient.hooked = true; return; }
+            if (n > 0) setTimeout(() => hook(n - 1), 10000);
+          })(5);
           setInterval(checkIdle, 500);
         }, 3000);
       }
@@ -7651,12 +7746,17 @@ function startWithSteam() {
       return;
     }
     if (performance.now() - t0 < 20000) { setTimeout(attempt, 500); return; }
-    // Steam's stores never showed up: fall back to the sample library.
-    console.warn('[Tungsten] Steam library not reachable, showing the sample library');
-    tlog('Steam library not reachable after 20 s, showing the sample library');
-    libraryNote = '';
-    setGames(SAMPLE_GAMES);
-    preloadArt();
+    // Steam's stores never showed up. Inside Steam that means this Steam
+    // keeps them somewhere Tungsten doesn't know (an update moved them).
+    // Rather than a launcher with nothing real in it, Tungsten steps aside
+    // for Steam's own screens until the next start (the switch isn't
+    // remembered), and the log says what was missing.
+    const c = STEAM.compat();
+    console.warn(`[Tungsten] Steam library not reachable, stepping aside (missing: ${c.missing.join('; ')})`);
+    tlog(`Steam library not reachable after 20 s: stepping aside for Steam's own screens; missing: ${c.missing.join('; ')}`);
+    libraryNote = 'Steam library not reachable';
+    render();                                          // (the note shows if it's switched back on)
+    setEnabled(false, false);
   })();
   window.addEventListener('pagehide', () => {
     if (IN_OVERLAY) { STEAM.overlayUp(false); STEAM.releaseHomeButton(); }

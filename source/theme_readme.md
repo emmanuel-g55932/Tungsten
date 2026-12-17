@@ -55,7 +55,7 @@ The clips and screenshots use a sample library. Game art belongs to its publishe
 ## Before you install
 
 - **It's a beta.** So far it has been used on one PC: Windows 11, Steam in English, Millennium 3.x and a DualSense, on a 2560×1600 screen at 130 Hz. The layout has also been checked in testing from 720p to 4K and on ultrawide screens. It hasn't been tried on Linux or a Steam Deck.
-- **Steam updates can break parts of it.** Tungsten reads Steam's library and controls Big Picture from inside the Steam client, and Valve changes those insides from time to time. When that happens, the part that broke stops working until Tungsten is updated. The switch back to Steam's own interface keeps working, and if Tungsten can't read your library at all, it shows a sample library instead of nothing.
+- **Steam updates can break parts of it.** Tungsten reads Steam's library and controls Big Picture from inside the Steam client, and Valve changes those insides from time to time. When that happens, the part that broke stops working until Tungsten is updated. The switch back to Steam's own interface keeps working, and if Tungsten can't read your library at all, it steps aside for Steam's own screens instead of showing an empty launcher. Its lines in Steam's log say which part of Steam it couldn't find.
 - **You need** Steam on Windows with [Millennium](https://steambrew.app/) installed, and Millennium's **Allow JavaScript insertions** setting turned on (it's on by default). Tungsten is mostly script, so nothing appears without it.
 
 ## Install
@@ -118,7 +118,7 @@ Any of these switch Tungsten on or off, and Steam remembers the choice:
 - **F12**
 - in the normal Steam window, the small button in the title bar next to the window buttons
 
-Big Picture and the normal window share the setting. In a game's overlay the switch only lasts for that game. While Tungsten is off, Steam is untouched: every Tungsten style is scoped to Tungsten's own container, and the script only listens for the switch.
+Big Picture and the normal Steam window each keep their own setting, so switching Tungsten off in the normal window to use Steam's own library there doesn't take it away from Big Picture. The in-game overlay follows Big Picture's setting, and a switch made in the overlay only lasts for that game. While Tungsten is off, Steam is untouched: every Tungsten style is scoped to Tungsten's own container, and the script only listens for the switch.
 
 ## Your games and apps
 
@@ -181,8 +181,8 @@ Items that only work in one place (Big Picture, the overlay or the Steam window)
 
 ## If something looks wrong
 
-- **Nothing appears:** check that Allow JavaScript insertions is on, then hold View (or press Ctrl + Shift + X) in case Tungsten was switched off.
-- **Sample games show instead of yours:** your library didn't load within 20 seconds. Restart Steam. If it keeps happening, a Steam update probably changed something; please open an issue.
+- **Nothing appears:** check that Allow JavaScript insertions is on, then hold View (or press Ctrl + Shift + X) in case Tungsten was switched off. With Millennium 3.7 or later on Steam's December 2026 client, Tungsten needs version 1.5.3 or later: older versions don't load there at all (look for a `libraryroot.custom.js` error in `Steam\logs\webhelper_js.txt`).
+- **Tungsten steps aside after about 20 seconds and says "Steam library not reachable":** it couldn't find your library in Steam. Restart Steam. If it keeps happening, a Steam update probably moved something; please open an issue with the `[Tungsten]` lines from the log (they name what was missing).
 - **Steam itself looks off:** switch Tungsten off. If Steam still looks wrong, the cause is somewhere else, since every Tungsten style is scoped to Tungsten.
 - **Steam opens a "Save As" box for a file called `login` (or `apprunning`), then stops responding:** this is a startup timing problem between Millennium and Big Picture, and it happens with any theme or none. Cancel the box, quit Steam (from Task Manager if it won't respond) and start it again. Millennium's "Restart Now" button can set it off in Big Picture, so restart Steam fully instead.
 
